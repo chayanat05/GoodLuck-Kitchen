@@ -38,29 +38,21 @@ import DashboardView from "./DashboardView";
 import Image from "next/image";
 import { mediaUrl } from "@/lib/media";
 import Link from "next/link";
-import { useJsApiLoader, GoogleMap } from "@react-google-maps/api";
+import { useJsApiLoader } from "@react-google-maps/api";
 import Swal from "sweetalert2";
 import { toast } from "sonner";
 import { useFCM } from "@/hooks/useFCM";
 
 import AttendanceCameraModal from "@/components/AttendanceCameraModal";
-import RiderMapPin from "@/components/RiderMapPin";
+import RiderLiveMapModal from "@/components/RiderLiveMapModal";
 import { splitBizTime, useBusinessDayStart } from "@/hooks/useBusinessDayStart";
-import { useRiderLiveMap, useRiderLiveSender } from "@/hooks/useRiderLive";
+import { useRiderLiveSender } from "@/hooks/useRiderLive";
 
 const SHOP_LAT = 16.24813;
 const SHOP_LNG = 103.242206;
 
 const EXCLUDED_JOB_TYPE = "shopee";
 const ADMIN_ROLES = ["admin", "superadmin"]; // Roles that can see all job types
-
-interface RiderLocation {
-  id: string;
-  username: string;
-  last_lat: number | null;
-  last_lng: number | null;
-  last_seen: string | null;
-}
 
 interface Branch {
   id: string;
@@ -135,8 +127,6 @@ export default function RiderPage() {
   }, []);
 
   const [showRiderMap, setShowRiderMap] = useState<boolean>(false);
-  const [ridersLoc, setRidersLoc] = useState<RiderLocation[]>([]);
-  const [selectedRiderMapInfo, setSelectedRiderMapInfo] = useState<RiderLocation | null>(null);
 
   const [currentUserRole, setCurrentUserRole] = useState<string>("rider");
   const [isEmergencyMode, setIsEmergencyMode] = useState<boolean>(false);
@@ -252,15 +242,6 @@ export default function RiderPage() {
     activeOrders.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
     
     setOrders(activeOrders as RiderOrder[]);
-  }, []);
-
-  const fetchRidersLocation = useCallback(async () => {
-    const { data } = await supabase
-      .from("profiles")
-      .select("id, username, last_lat, last_lng, last_seen")
-      .not("last_lat", "is", null);
-
-    if (data) setRidersLoc(data as RiderLocation[]);
   }, []);
 
   const [currentTime, setCurrentTime] = useState(() => Date.now());
@@ -552,15 +533,6 @@ export default function RiderPage() {
 
     return () => navigator.geolocation.clearWatch(watchId);
   }, [currentUser, reportLocation]);
-
-  // แผนที่ไรเดอร์: ดึงจาก DB ครั้งเดียวตอนเปิด แล้วอัปเดตสดผ่าน Realtime Broadcast
-  useRiderLiveMap({
-    active: showRiderMap,
-    riders: ridersLoc,
-    refetch: fetchRidersLocation,
-    setRiders: setRidersLoc,
-    setSelected: setSelectedRiderMapInfo,
-  });
 
   useEffect(() => {
     if (imageGallery && galleryRef.current) {
@@ -1717,80 +1689,14 @@ export default function RiderPage() {
       )}
 
       {showRiderMap && (
-        <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 animate-in fade-in duration-200 backdrop-blur-sm z-50">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-4xl overflow-hidden animate-in zoom-in-95 duration-300 border border-slate-100 flex flex-col h-5/6">
-            <div className="flex justify-between items-center p-5 border-b border-slate-100 bg-white sticky top-0 z-10 shrink-0">
-              <h3 className="text-xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-                <MapPinned className="text-emerald-500" size={24} /> ติดตามพิกัดไรเดอร์ (Live)
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowRiderMap(false)}
-                className="text-slate-400 hover:text-red-500 hover:bg-red-50 p-2 rounded-xl transition-all cursor-pointer active:scale-90 duration-300"
-              >
-                <X size={20} strokeWidth={2.5} />
-              </button>
-            </div>
-
-            <div className="flex-1 bg-slate-100 relative">
-              {isLoaded ? (
-                <GoogleMap
-                  mapContainerStyle={{ width: "100%", height: "100%" }}
-                  center={shopLocation} 
-                  zoom={14}
-                  mapTypeId="satellite"
-                  options={{ disableDefaultUI: true, zoomControl: true, clickableIcons: false }}
-                  onClick={() => setSelectedRiderMapInfo(null)}
-                >
-                  <RiderMapPin
-                    lat={shopLocation.lat}
-                    lng={shopLocation.lng}
-                    name="ร้านที่ประจำอยู่"
-                    lastSeen={null}
-                    now={currentTime}
-                    isShop
-                  />
-
-                  {ridersLoc.map((rider) =>
-                    rider.last_lat && rider.last_lng ? (
-                      <RiderMapPin
-                        key={rider.id}
-                        lat={rider.last_lat}
-                        lng={rider.last_lng}
-                        name={rider.username}
-                        lastSeen={rider.last_seen}
-                        now={currentTime}
-                        isMe={rider.id === currentUser?.id}
-                        selected={selectedRiderMapInfo?.id === rider.id}
-                        onClick={() =>
-                          setSelectedRiderMapInfo((prev) => (prev?.id === rider.id ? null : rider))
-                        }
-                      />
-                    ) : null,
-                  )}
-                </GoogleMap>
-              ) : (
-                <div className="w-full h-full flex items-center justify-center animate-pulse text-slate-400 font-bold">
-                  กำลังโหลดแผนที่...
-                </div>
-              )}
-            </div>
-            <div className="p-4 bg-white shrink-0 border-t border-slate-100 flex gap-2 overflow-x-auto thin-scrollbar">
-              <div className="px-3 py-1.5 bg-red-50 text-red-700 text-xs font-bold rounded-lg border border-red-100 shrink-0 flex items-center gap-1.5">
-                <div className="w-3 h-3 bg-red-500 rounded-full shadow-inner"></div> ร้านสาขาของคุณ
-              </div>
-              <div className="px-3 py-1.5 bg-green-50 text-green-700 text-xs font-bold rounded-lg border border-green-100 shrink-0 flex items-center gap-1.5">
-                <div className="w-3 h-3 bg-green-500 rounded-full shadow-inner animate-pulse"></div> ไรเดอร์ออนไลน์
-              </div>
-              <div className="px-3 py-1.5 bg-slate-50 text-slate-500 text-xs font-bold rounded-lg border border-slate-200 shrink-0 flex items-center gap-1.5">
-                <div className="w-3 h-3 bg-slate-400 rounded-full shadow-inner"></div> ออฟไลน์
-              </div>
-              <span className="text-xs text-slate-400 my-auto ml-auto pl-4 whitespace-nowrap">
-                แตะหมุดเพื่อดูวันเวลาออนไลน์ล่าสุด · พิกัดอัปเดตสด
-              </span>
-            </div>
-          </div>
-        </div>
+        <RiderLiveMapModal
+          isLoaded={isLoaded}
+          center={shopLocation}
+          now={currentTime}
+          onClose={() => setShowRiderMap(false)}
+          shopLocation={shopLocation}
+          currentUserId={currentUser?.id}
+        />
       )}
 
       <style jsx global>{`

@@ -54,15 +54,13 @@ import {
   Smartphone,
 } from "lucide-react";
 
-import { useJsApiLoader, GoogleMap } from '@react-google-maps/api';
+import { useJsApiLoader } from '@react-google-maps/api';
 import { toast } from 'sonner';
 import Image from 'next/image';
 import Swal from 'sweetalert2';
 
 import AttendanceCameraModal from "@/components/AttendanceCameraModal";
-import RiderMapPin from "@/components/RiderMapPin";
-import { isOnlineAt } from "@/lib/lastSeen";
-import { useRiderLiveMap } from "@/hooks/useRiderLive";
+import RiderLiveMapModal from "@/components/RiderLiveMapModal";
 
 export default function BranchBoardPage({ params }: { params: Promise<{ board_home: string }> }) {
   const resolvedParams = use(params);
@@ -77,13 +75,6 @@ export default function BranchBoardPage({ params }: { params: Promise<{ board_ho
   // --- Type Interfaces ---
 
   // --- Type Interfaces ---
-  interface RiderLocation {
-    id: string;
-    username: string;
-    last_lat: number | null;
-    last_lng: number | null;
-    last_seen: string | null;
-  }
   interface SavedLocation { id: string; name: string; lat: number; lng: number; address?: string; }
   interface BranchMenu { id: string; menu_name: string; price: number; branch_id: string; }
   interface ContactSource { id: string; name: string; branch_id: string; }
@@ -167,7 +158,6 @@ export default function BranchBoardPage({ params }: { params: Promise<{ board_ho
   const newOrderAudioRef = useRef<HTMLAudioElement | null>(null);
   const editOrderAudioRef = useRef<HTMLAudioElement | null>(null);
   
-  const [ridersLoc, setRidersLoc] = useState<RiderLocation[]>([]);
 
   // State for Attendance System & Location
   const [activeAttendance, setActiveAttendance] = useState<ActiveAttendance | null>(null);
@@ -192,7 +182,6 @@ export default function BranchBoardPage({ params }: { params: Promise<{ board_ho
   const [existingImages, setExistingImages] = useState<string[]>([]);
   const [showRiderMap, setShowRiderMap] = useState<boolean>(false);
   const [showAppStock, setShowAppStock] = useState<boolean>(false); // แผงเปิด/ปิดร้าน + เมนูหมด ของแอป delivery
-  const [selectedRiderMapInfo, setSelectedRiderMapInfo] = useState<RiderLocation | null>(null);
   const [menuModalSearchQuery, setMenuModalSearchQuery] = useState("");
   const [calcInput, setCalcInput] = useState("");
   const [branchName, setBranchName] = useState<string>("KANBAN BOARD");
@@ -422,18 +411,6 @@ const unlockOrder = (orderId: string) => {
     if (menuData) setAllBranchMenus(menuData as BranchMenu[]);
     if (sourceData) setContactSources(sourceData as ContactSource[]);
 
-  }, [currentBranchId]);
-
-  const fetchRidersLocation = useCallback(async () => {
-    if (!currentBranchId) return;
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, username, last_lat, last_lng, last_seen")
-      .not("last_lat", "is", null)
-      .neq('role', 'kitchen');
-
-    if (error) console.error(error);
-    if (data) setRidersLoc(data as RiderLocation[]);
   }, [currentBranchId]);
 
   // ---------------------------------------------------------------------------
@@ -676,15 +653,6 @@ const unlockOrder = (orderId: string) => {
       supabase.removeChannel(globalOrderChannel); // 🌟 อย่าลืมเคลียร์ Channel เมื่อปิดหน้าเว็บ
     };
   }, [fetchOrdersAndLocations, showToast, currentBranchId, playSound, fetchAllBranchesTodaysOrders]);
-
-  // แผนที่ไรเดอร์: ดึงจาก DB ครั้งเดียวตอนเปิด แล้วอัปเดตสดผ่าน Realtime Broadcast (ไม่ผ่าน DB)
-  useRiderLiveMap({
-    active: showRiderMap && !!currentBranchId,
-    riders: ridersLoc,
-    refetch: fetchRidersLocation,
-    setRiders: setRidersLoc,
-    setSelected: setSelectedRiderMapInfo,
-  });
 
   useEffect(() => {
     if (imageGallery && galleryRef.current) {
@@ -1938,70 +1906,13 @@ const unlockOrder = (orderId: string) => {
       {/* 🌟 Rider Map Modal */}
       {showAppStock && <AppStockPanel onClose={() => setShowAppStock(false)} />}
 
-      {showRiderMap && (currentUserRole === "admin" || currentUserRole === "superadmin" || currentUserRole === "kitchen") && (
-        <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 animate-in fade-in duration-200 backdrop-blur-sm z-50">
-          <div className="bg-white rounded-4xl shadow-2xl w-full max-w-4xl overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-10 duration-500 border border-slate-100 flex flex-col h-5/6 relative">
-            <div className="flex justify-between items-center p-5 border-b border-slate-100 bg-white sticky top-0 z-10 shrink-0">
-              <h3 className="text-xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-                <MapViewIcon className="text-indigo-600" size={24} />{" "}
-                ติดตามพิกัดไรเดอร์ (Live)
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowRiderMap(false)}
-                className="text-slate-400 hover:text-red-500 hover:bg-red-50 p-2 rounded-xl transition-all cursor-pointer active:scale-90 duration-300"
-              >
-                <X size={20} strokeWidth={2.5} />
-              </button>
-            </div>
-
-            <div className="flex-1 bg-slate-100 relative">
-              {isLoaded ? (
-                <GoogleMap
-                  mapContainerStyle={{ width: "100%", height: "100%" }}
-                  center={defaultMapCenter}
-                  zoom={13}
-                  options={{ disableDefaultUI: true, zoomControl: true, mapTypeId: "satellite", clickableIcons: false }}
-                  onClick={() => setSelectedRiderMapInfo(null)}
-                >
-                  {ridersLoc.map((rider) =>
-                    rider.last_lat && rider.last_lng ? (
-                      <RiderMapPin
-                        key={rider.id}
-                        lat={rider.last_lat}
-                        lng={rider.last_lng}
-                        name={rider.username}
-                        lastSeen={rider.last_seen}
-                        now={currentTime}
-                        selected={selectedRiderMapInfo?.id === rider.id}
-                        onClick={() =>
-                          setSelectedRiderMapInfo((prev) => (prev?.id === rider.id ? null : rider))
-                        }
-                      />
-                    ) : null,
-                  )}
-                </GoogleMap>
-              ) : (
-                <div className="w-full h-full flex items-center justify-center animate-pulse text-slate-400 font-bold">
-                  กำลังโหลดแผนที่...
-                </div>
-              )}
-            </div>
-            <div className="p-4 bg-white shrink-0 border-t border-slate-100 flex gap-2 overflow-x-auto thin-scrollbar">
-              <div className="px-3 py-1.5 bg-emerald-50 text-emerald-700 text-sm font-bold rounded-lg border border-emerald-100 shrink-0 flex items-center gap-1.5">
-                <div className="w-3 h-3 bg-emerald-500 rounded-full shadow-inner animate-pulse"></div>
-                ออนไลน์ ({ridersLoc.filter((r) => isOnlineAt(r.last_seen, currentTime)).length})
-              </div>
-              <div className="px-3 py-1.5 bg-slate-50 text-slate-500 text-sm font-bold rounded-lg border border-slate-200 shrink-0 flex items-center gap-1.5">
-                <div className="w-3 h-3 bg-slate-400 rounded-full shadow-inner"></div>
-                ออฟไลน์ ({ridersLoc.filter((r) => r.last_lat && r.last_lng && !isOnlineAt(r.last_seen, currentTime)).length})
-              </div>
-              <span className="text-sm text-slate-400 my-auto ml-auto pl-4 whitespace-nowrap">
-                แตะหมุดเพื่อดูวันเวลาออนไลน์ล่าสุด · พิกัดอัปเดตสด
-              </span>
-            </div>
-          </div>
-        </div>
+      {showRiderMap && !!currentBranchId && (currentUserRole === "admin" || currentUserRole === "superadmin" || currentUserRole === "kitchen") && (
+        <RiderLiveMapModal
+          isLoaded={isLoaded}
+          center={defaultMapCenter}
+          now={currentTime}
+          onClose={() => setShowRiderMap(false)}
+        />
       )}
 
       {/* 🌟 KANBAN BOARD */}
