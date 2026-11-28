@@ -6,7 +6,10 @@ import {
   BROADCAST_HEARTBEAT_MS,
   BROADCAST_MIN_MOVE_M,
   BROADCAST_MIN_MS,
+  DB_BETTER_FIX_M,
+  DB_BETTER_FIX_MIN_MS,
   DB_WRITE_MIN_MS,
+  REPORT_MAX_ACCURACY_M,
   RIDER_LOC_EVENT,
   RIDER_LOC_TOPIC,
   RIDER_WATCH_EVENT,
@@ -23,15 +26,44 @@ import {
 type LatLng = { lat: number; lng: number };
 
 /**
- * ฝั่งไรเดอร์: เรียก report(lat, lng) ทุกครั้งที่ได้พิกัดใหม่
+ * ฝั่งไรเดอร์: เรียก report(lat, lng, accuracy) ทุกครั้งที่ได้พิกัดใหม่
+ * - พิกัดที่คลาดเกิน REPORT_MAX_ACCURACY_M ไม่ส่ง/ไม่บันทึก
  * - ส่งพิกัดสด (ทุก ~3 วิ เมื่อขยับ) เฉพาะตอนมีคนเปิดแผนที่อยู่
- * - บันทึกลงฐานข้อมูลไม่เกิน 1 ครั้ง/นาที
+ * - บันทึกลงฐานข้อมูลไม่เกิน 1 ครั้ง/นาที ยกเว้นได้พิกัดที่แม่นขึ้นมาก (บันทึกทับทันที)
+ * - พับจอ/ปิดแอป → บันทึกพิกัดล่าสุดทันที หมุดออฟไลน์จะได้อยู่ตรงจุดจริง
  */
 export function useRiderLiveSender(userId: string | undefined) {
   const watchedUntil = useRef(0);
   const lastPos = useRef<LatLng | null>(null);
   const lastSent = useRef<{ t: number; lat: number; lng: number } | null>(null);
   const lastDb = useRef(0);
+  const lastDbAcc = useRef(Infinity);
+  const lastDbPos = useRef<LatLng | null>(null);
+
+  const saveToDb = useCallback(
+    (p: LatLng, acc: number) => {
+      if (!userId) return;
+      const now = Date.now();
+      const prev = { t: lastDb.current, acc: lastDbAcc.current, pos: lastDbPos.current };
+      lastDb.current = now;
+      lastDbAcc.current = acc;
+      lastDbPos.current = p;
+      void supabase
+        .from("profiles")
+        .update({ last_lat: p.lat, last_lng: p.lng, last_seen: new Date(now).toISOString() })
+        .eq("id", userId)
+        .then(({ error }) => {
+          if (error) {
+            console.error("[GPS] save location failed:", error.message);
+            // ลองใหม่รอบหน้า
+            lastDb.current = 0;
+            lastDbAcc.current = prev.acc;
+            lastDbPos.current = prev.pos;
+          }
+        });
+    },
+    [userId],
+  );
 
   const sendNow = useCallback(
     (fromPing: boolean) => {
@@ -72,27 +104,57 @@ export function useRiderLiveSender(userId: string | undefined) {
     };
   }, [userId, sendNow]);
 
+  // พับจอ/ปิดแอป → บันทึกพิกัดล่าสุดทันที (ถ้ายังไม่ได้บันทึกตำแหน่งนี้)
+  const lastAcc = useRef(Infinity);
+  useEffect(() => {
+    if (!userId) return;
+    const flush = () => {
+      const p = lastPos.current;
+      const saved = lastDbPos.current;
+      if (!p) return;
+      if (saved && saved.lat === p.lat && saved.lng === p.lng) return;
+      saveToDb(p, lastAcc.current);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [userId, saveToDb]);
+
   return useCallback(
-    (lat: number, lng: number) => {
+    (lat: number, lng: number, accuracy: number) => {
       if (!userId) return;
-      lastPos.current = { lat, lng };
-      const now = Date.now();
-      if (now - lastDb.current >= DB_WRITE_MIN_MS) {
-        lastDb.current = now;
-        void supabase
-          .from("profiles")
-          .update({ last_lat: lat, last_lng: lng, last_seen: new Date(now).toISOString() })
-          .eq("id", userId)
-          .then(({ error }) => {
-            if (error) {
-              console.error("[GPS] save location failed:", error.message);
-              lastDb.current = 0; // ลองใหม่รอบหน้า
-            }
-          });
+      // พิกัดหยาบ (เสาสัญญาณ/Wi-Fi เช่น อยู่ในอาคาร) ไม่ขยับหมุด
+      // แต่ยังอัปเดตเวลาออนไลน์ล่าสุด จะได้ไม่ขึ้นออฟไลน์ทั้งที่เปิดแอปอยู่
+      if (!(accuracy <= REPORT_MAX_ACCURACY_M)) {
+        const now = Date.now();
+        if (lastDbPos.current && now - lastDb.current >= DB_WRITE_MIN_MS) {
+          lastDb.current = now;
+          void supabase
+            .from("profiles")
+            .update({ last_seen: new Date(now).toISOString() })
+            .eq("id", userId)
+            .then(({ error }) => {
+              if (error) lastDb.current = 0;
+            });
+        }
+        return;
       }
+      const p = { lat, lng };
+      lastPos.current = p;
+      lastAcc.current = accuracy;
+      const now = Date.now();
+      const sinceDb = now - lastDb.current;
+      const muchBetter = lastDbAcc.current - accuracy >= DB_BETTER_FIX_M && sinceDb >= DB_BETTER_FIX_MIN_MS;
+      if (sinceDb >= DB_WRITE_MIN_MS || muchBetter) saveToDb(p, accuracy);
       sendNow(false);
     },
-    [userId, sendNow],
+    [userId, sendNow, saveToDb],
   );
 }
 

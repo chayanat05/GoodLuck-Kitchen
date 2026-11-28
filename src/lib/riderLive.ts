@@ -24,6 +24,12 @@ export const WATCH_PING_MS = 25000;
 export const WATCH_TTL_MS = 70000;
 /** บันทึกลงฐานข้อมูลไม่ถี่กว่านี้ */
 export const DB_WRITE_MIN_MS = 60000;
+/** พิกัดที่คลาดเกินนี้ (เมตร) ไม่ส่ง/ไม่บันทึก — กันพิกัดหยาบจากเสาสัญญาณ/Wi-Fi ทำหมุดเพี้ยน */
+export const REPORT_MAX_ACCURACY_M = 50;
+/** ได้พิกัดแม่นขึ้นกว่าที่บันทึกไว้เกินนี้ (เมตร) → บันทึกทับทันที ไม่ต้องรอครบนาที */
+export const DB_BETTER_FIX_M = 20;
+/** แต่บันทึกทับแบบนี้ไม่ถี่กว่านี้ */
+export const DB_BETTER_FIX_MIN_MS = 5000;
 
 export type RiderLocPayload = { id: string; lat: number; lng: number; ts: string };
 

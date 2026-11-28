@@ -524,7 +524,7 @@ export default function RiderPage() {
           setGpsEnabled(true);
           setLocationError(null);
           setMyLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
-          reportLocation(position.coords.latitude, position.coords.longitude);
+          reportLocation(position.coords.latitude, position.coords.longitude, position.coords.accuracy);
         },
         (error) => {
           console.error("GPS Init Error:", error);
@@ -561,7 +561,7 @@ export default function RiderPage() {
         setLocationError(null);
         setMyLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
         // ส่งพิกัดสด (เฉพาะตอนมีคนเปิดแผนที่) + บันทึก DB ไม่เกินนาทีละครั้ง
-        reportLocation(position.coords.latitude, position.coords.longitude);
+        reportLocation(position.coords.latitude, position.coords.longitude, position.coords.accuracy);
       },
       (error) => {
         console.error("GPS Watch Error:", error);
