@@ -899,18 +899,18 @@ export default function RiderPage() {
     );
   };
 
-  // การ์ดเรียงจากใหม่ไปเก่า (ออเดอร์ล่าสุดอยู่ใบแรก)
-  const newestFirst = (a: RiderOrder, b: RiderOrder) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  // การ์ดเรียงจากเก่าไปใหม่ (ออเดอร์ที่รอนานสุดอยู่ใบแรก)
+  const oldestFirst = (a: RiderOrder, b: RiderOrder) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
   const availableOrders = orders
     .filter((o) => {
       if (o.rider_id || !["New", "ออเดอร์ใหม่", "กำลังทำ", "รับงาน"].includes(o.status)) return false;
       if (myBranchId === "all") return true;
       return o.branch_id === myBranchId;
     })
-    .sort(newestFirst);
+    .sort(oldestFirst);
   const activeOrders = orders
     .filter((o) => o.rider_id === currentUser?.id && o.status !== "ส่งแล้ว/เสร็จ")
-    .sort(newestFirst);
+    .sort(oldestFirst);
   const completedOrders = orders.filter((o) => o.rider_id === currentUser?.id && o.status === "ส่งแล้ว/เสร็จ");
   
   const lateRiderOrders = activeOrders.filter(o => 
