@@ -46,6 +46,7 @@ import { useFCM } from "@/hooks/useFCM";
 
 import AttendanceCameraModal from "@/components/AttendanceCameraModal";
 import RiderLiveMapModal from "@/components/RiderLiveMapModal";
+import { CoffeeRider, DeliverySuccess, TakeJobToast } from "@/components/rider/RiderAnimations";
 import { splitBizTime, useBusinessDayStart } from "@/hooks/useBusinessDayStart";
 import { useRiderLiveSender } from "@/hooks/useRiderLive";
 
@@ -107,6 +108,12 @@ export default function RiderPage() {
   const [showDashboard, setShowDashboard] = useState(false);
 
   const [showContactInfo, setShowContactInfo] = useState(false);
+  const [showDeliveryDone, setShowDeliveryDone] = useState(false);
+  const hideDeliveryDone = useCallback(() => setShowDeliveryDone(false), []);
+  const [takingId, setTakingId] = useState<string | null>(null);
+  const [takeToast, setTakeToast] = useState<string | null>(null);
+  const [jobsBump, setJobsBump] = useState(0);
+  const hideTakeToast = useCallback(() => setTakeToast(null), []);
 
   const [currentUser, setCurrentUser] = useState<SupabaseUser | null>(null);
   const [riderName, setRiderName] = useState<string>("กำลังโหลด...");
@@ -637,9 +644,14 @@ export default function RiderPage() {
       .select();
       
     if (data && data.length > 0) {
-      setOrders(prev => prev.map(o => o.id === order.id ? { ...o, ...data[0] } : o));
-
-      showAlert("จองงานสำเร็จ!", "งานอยู่ในความดูแลของคุณแล้วครับ 🎉", "success");
+      // อนิเมชั่น: ปุ่มเป็น "รับแล้ว!" → การ์ดพุ่งลงแท็บงานของฉัน → แท็บเด้ง
+      setTakingId(order.id);
+      setTakeToast(order.order_number);
+      setTimeout(() => {
+        setOrders(prev => prev.map(o => o.id === order.id ? { ...o, ...data[0] } : o));
+        setTakingId(null);
+        setJobsBump(n => n + 1);
+      }, 1100);
 
       notifyRoles(
         ['admin', 'superadmin', 'kitchen'], 
@@ -680,6 +692,7 @@ export default function RiderPage() {
           fetchOrdersAndBranches(currentUser!.id, currentUserRole); // ถ้าเน็ตหลุด ค่อยโหลดข้อมูลเก่ากลับมาโชว์
         } else {
           if (nextStatus === "ส่งแล้ว/เสร็จ") {
+            setShowDeliveryDone(true);
             notifyRoles(
               ['admin', 'superadmin'], 
               "✅ ส่งลูกค้าสำเร็จ", 
@@ -903,11 +916,12 @@ export default function RiderPage() {
     const pill = getStatusPill(order.status);
     const images = order.image_url ? order.image_url.split(",").filter(Boolean) : [];
     const isTransfer = !!order.payment_method?.includes("โอน");
+    const isTaking = takingId === order.id;
 
     return (
       <article
         key={order.id}
-        className={`w-[80vw] max-w-85 h-full shrink-0 snap-center rounded-[20px] overflow-hidden flex flex-col text-white transform-gpu ${isMainBranch ? "bg-red-700 shadow-lg shadow-red-700/25" : "bg-blue-900 shadow-lg shadow-blue-900/25"} ${isLate ? "ring-[3px] ring-amber-400" : ""}`}
+        className={`w-[80vw] max-w-85 h-full shrink-0 snap-center rounded-[20px] overflow-hidden flex flex-col text-white transform-gpu ${isMainBranch ? "bg-red-700 shadow-lg shadow-red-700/25" : "bg-blue-900 shadow-lg shadow-blue-900/25"} ${isLate ? "ring-[3px] ring-amber-400" : ""} ${isTaking ? "gl-fly" : ""}`}
         style={{ animation: `fadeIn 0.5s ease-out ${idx * 0.05}s both`, willChange: "transform, opacity" }}
       >
         <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar p-4 flex flex-col gap-2.5">
@@ -1006,8 +1020,13 @@ export default function RiderPage() {
         </div>
 
         <div className="shrink-0 bg-black/20 px-4 pt-2.5 pb-3.5 flex flex-col gap-2.5">
-          {activeTab === "available" ? (
+          {activeTab === "available" && isTaking ? (
+            <div className="gl-btn-ok w-full h-13 rounded-[14px] bg-emerald-500 text-white text-[17px] font-extrabold flex items-center justify-center gap-2">
+              <CheckCircle2 size={22} /> รับแล้ว!
+            </div>
+          ) : activeTab === "available" ? (
             <button
+              disabled={!!takingId}
               onClick={() => handleTakeJob(order)}
               className="w-full h-13 rounded-[14px] bg-white hover:bg-slate-100 text-slate-900 text-[17px] font-extrabold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer shadow-md"
             >
@@ -1182,7 +1201,7 @@ export default function RiderPage() {
                   <span className="text-emerald-800 truncate">GPS พร้อม{checkInTime ? ` · เข้างาน ${checkInTime}` : ""}</span>
                 </>
               ) : (
-                <span className="text-amber-700 animate-pulse">กำลังหาสัญญาณ GPS...</span>
+                <span className="text-amber-700">กำลังหาสัญญาณ GPS...</span>
               )}
             </div>
           </div>
@@ -1308,11 +1327,11 @@ export default function RiderPage() {
               </div>
             ) : availableOrders.length === 0 ? (
               <div className="mx-4 flex-1 bg-white rounded-3xl flex flex-col items-center justify-center text-center p-6">
-                <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mb-4">
-                  <PackageCheck size={36} className="text-blue-600" />
+                <div className="mb-3">
+                  <CoffeeRider />
                 </div>
                 <p className="font-bold mb-1 text-base">ยังไม่มีงานเข้ามา</p>
-                <p className="text-sm text-slate-600">รอแอดมินจ่ายงานสักครู่นะครับ</p>
+                <p className="text-sm text-slate-600">พักจิบกาแฟรอแป๊บนึงนะครับ</p>
               </div>
             ) : (
               <div className="flex-1 min-h-0 flex gap-3 overflow-x-auto overflow-y-hidden snap-x snap-mandatory hide-scrollbar px-4 pt-1 pb-2 items-stretch">
@@ -1449,15 +1468,16 @@ export default function RiderPage() {
           )}
         </button>
         <button
+          key={jobsBump}
           type="button"
           aria-current={activeTab === "jobs" ? "page" : undefined}
           onClick={() => setActiveTab("jobs")}
-          className={`relative h-14.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${activeTab === "jobs" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
+          className={`${jobsBump > 0 ? "gl-tab-bump" : ""} relative h-14.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${activeTab === "jobs" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
         >
           <ClipboardList size={22} />
           <span className={`text-[13px] ${activeTab === "jobs" ? "font-bold" : "font-semibold"}`}>งานของฉัน</span>
           {activeOrders.length > 0 && (
-            <span className="absolute top-1.5 right-[18%] min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center">
+            <span className={`${jobsBump > 0 ? "gl-badge-bump" : ""} absolute top-1.5 right-[18%] min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center`}>
               {activeOrders.length}
             </span>
           )}
@@ -1590,6 +1610,9 @@ export default function RiderPage() {
         </div>
       )}
 
+
+      <DeliverySuccess show={showDeliveryDone} onDone={hideDeliveryDone} />
+      <TakeJobToast orderNumber={takeToast} onDone={hideTakeToast} />
 
       {selectedViewOrder && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 animate-in fade-in duration-200 backdrop-blur-sm" style={{ zIndex: 200 }}>
@@ -1803,6 +1826,19 @@ export default function RiderPage() {
       )}
 
       <style jsx global>{`
+        .gl-fly { animation: gl-fly 0.55s 0.5s cubic-bezier(0.55, 0, 0.75, 0.2) both; transform-origin: 50% 100%; }
+        @keyframes gl-fly { from { transform: translateY(0) scale(1); opacity: 1; } to { transform: translateY(55vh) scale(0.12); opacity: 0; } }
+        .gl-btn-ok { animation: gl-btn-ok 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+        @keyframes gl-btn-ok { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .gl-tab-bump { animation: gl-tab-bump 0.5s ease both; }
+        @keyframes gl-tab-bump { 0% { transform: translateY(0); } 40% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
+        .gl-badge-bump { animation: gl-badge-bump 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+        @keyframes gl-badge-bump { 0% { transform: scale(1); } 50% { transform: scale(1.6); } 100% { transform: scale(1); } }
+        @media (prefers-reduced-motion: reduce) {
+          .gl-fly { animation: gl-fade-out 0.3s 0.6s both; }
+          .gl-btn-ok, .gl-tab-bump, .gl-badge-bump { animation: none; }
+        }
+        @keyframes gl-fade-out { to { opacity: 0; } }
         @keyframes fadeIn {
           from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
