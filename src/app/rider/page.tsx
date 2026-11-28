@@ -1,6 +1,6 @@
 // rider/page
 "use client";
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, type ReactNode } from "react";
 import { supabase } from "../../lib/supabase";
 import {
   MapPin,
@@ -31,6 +31,7 @@ import {
   RefreshCw,
   Camera,
   Search,
+  Navigation,
 } from "lucide-react";
 import { Order } from "../../components/OrderCard";
 import { User as SupabaseUser, RealtimeChannel } from "@supabase/supabase-js";
@@ -99,7 +100,6 @@ export default function RiderPage() {
   const [activeTab, setActiveTab] = useState<"available" | "jobs" | "history">("available");
   
   const [selectedViewOrder, setSelectedViewOrder] = useState<RiderOrder | null>(null);
-  const [isCompact] = useState<boolean>(false);
   const [imageGallery, setImageGallery] = useState<{ urls: string[]; startIndex: number } | null>(null);
   const [imgScale, setImgScale] = useState(1);
   const galleryRef = useRef<HTMLDivElement>(null);
@@ -887,155 +887,164 @@ export default function RiderPage() {
     return { text: status, color: "bg-slate-700/50 text-slate-300 border-slate-500/50" };
   };
 
-  const renderCard = (order: RiderOrder, idx: number, branch?: Branch) => {
-    const isMainBranch = branch?.id === branches[0]?.id; 
-    const cardBgClass = isMainBranch 
-      ? "bg-linear-to-br from-red-500 to-red-600 border-red-700 shadow-red-500/30" 
-      : "bg-linear-to-br from-blue-900 to-slate-900 border-blue-950 shadow-blue-900/30";
-    
-    const isAddressUrl = order.address && (order.address.startsWith("http") || order.address.includes("maps."));
+  const getStatusPill = (status: string) => {
+    if (status === "New" || status === "ออเดอร์ใหม่") return { text: "ออเดอร์เข้าใหม่", dot: "bg-blue-600", color: "text-blue-900" };
+    if (status === "กำลังทำ") return { text: "ครัวกำลังทำอาหาร", dot: "bg-amber-500", color: "text-amber-800" };
+    if (status === "รับงาน") return { text: "ของเสร็จแล้ว ไปส่งเลย!", dot: "bg-emerald-500", color: "text-emerald-800" };
+    return { text: status, dot: "bg-slate-400", color: "text-slate-700" };
+  };
 
+  const renderCard = (order: RiderOrder, idx: number, branch?: Branch) => {
+    const isMainBranch = branch?.id === branches[0]?.id;
+    const isAddressUrl = order.address && (order.address.startsWith("http") || order.address.includes("maps."));
     const elapsedMinutes = Math.floor((currentTime - new Date(order.created_at).getTime()) / 60000);
-    const isRiderLate = order.status === "รับงาน" && elapsedMinutes >= 35;
-    const isLate = isRiderLate;
+    const isLate = order.status === "รับงาน" && elapsedMinutes >= 35;
     const isNearLate = order.status === "รับงาน" && elapsedMinutes >= 30;
+    const pill = getStatusPill(order.status);
+    const images = order.image_url ? order.image_url.split(",").filter(Boolean) : [];
+    const isTransfer = !!order.payment_method?.includes("โอน");
 
     return (
-      <div 
-        key={order.id} 
-        className={`${isCompact ? "w-[42vw] sm:w-42.5" : "w-[82vw] sm:w-[320px]"} h-full shrink-0 snap-center rounded-2xl shadow-md border overflow-hidden flex flex-col transition-colors duration-300 transform-gpu ${cardBgClass} ${isLate ? 'animate-border-blink' : ''}`} 
-        style={{ animation: isLate ? undefined : `fadeIn 0.5s ease-out ${idx * 0.05}s both`, willChange: 'transform, opacity' }}
+      <article
+        key={order.id}
+        className={`w-[80vw] max-w-85 h-full shrink-0 snap-center rounded-[20px] overflow-hidden flex flex-col text-white transform-gpu ${isMainBranch ? "bg-red-700 shadow-lg shadow-red-700/25" : "bg-blue-900 shadow-lg shadow-blue-900/25"} ${isLate ? "ring-[3px] ring-amber-400" : ""}`}
+        style={{ animation: `fadeIn 0.5s ease-out ${idx * 0.05}s both`, willChange: "transform, opacity" }}
       >
-        <div className="flex-1 overflow-y-auto hide-scrollbar p-2.5 sm:p-3 relative border-b border-white/10 flex flex-col">
-          <div className="flex justify-between items-start mb-2 shrink-0 gap-1">
-            <div className="flex flex-wrap items-center gap-1">
-              <span className={`${isCompact ? "text-base" : "text-xl"} font-black text-white tracking-tight leading-none drop-shadow-sm mr-1`}>
-                {order.order_number}
+        <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar p-4 flex flex-col gap-2.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[22px] font-extrabold leading-none mr-0.5">{order.order_number}</span>
+            <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-black/30 truncate max-w-24">{branch?.name || "ไม่ระบุ"}</span>
+            {order.job_type && <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-white/20">{order.job_type}</span>}
+            {order.status !== "ส่งแล้ว/เสร็จ" && (
+              <span
+                className={`ml-auto flex items-center gap-1 text-[13px] font-bold px-2 py-0.5 rounded-lg ${
+                  isLate ? "bg-white text-rose-800" : isNearLate ? "bg-amber-400 text-amber-950" : "bg-black/30"
+                }`}
+              >
+                {isLate ? <AlertTriangle size={14} className="animate-wiggle" /> : <Clock size={14} />}
+                {elapsedMinutes} นาที{isLate ? " ด่วน!" : ""}
               </span>
-              <span className="text-[10px] sm:text-[11px] px-1.5 py-0.5 font-black rounded uppercase shadow-sm bg-black/30 text-white truncate max-w-20">
-                {branch?.name || "ไม่ระบุ"}
-              </span>
-              <span className="text-[10px] sm:text-[11px] px-1.5 py-0.5 font-black rounded uppercase shadow-sm bg-white/20 text-white">
-                {order.job_type}
-              </span>
-            </div>
-            <div className="shrink-0 flex items-center gap-1">
-              {order.status !== "ส่งแล้ว/เสร็จ" && (
-                <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] font-black uppercase shadow-sm transition-all ${
-                  isLate 
-                    ? "bg-white text-rose-600 animate-pulse border border-rose-100 scale-105 shadow-[0_0_10px_rgba(255,255,255,0.5)]" 
-                    : isNearLate 
-                      ? "bg-amber-400 text-amber-900 border border-amber-300" 
-                      : "bg-black/40 text-white"
-                }`}>
-                  {isLate ? <AlertTriangle size={12} className="animate-wiggle" /> : <Clock size={12} />}
-                  {elapsedMinutes} นาที {isLate ? "ด่วน!" : ""}
-                </div>
-              )}
-              {!isCompact && (
-                <button onClick={(e) => { e.stopPropagation(); setSelectedViewOrder(order); setShowContactInfo(false); }} className="bg-white/20 text-white px-3 py-1 rounded-md text-xs sm:text-sm uppercase font-black flex items-center hover:bg-white/30 active:scale-95 transition-colors">
-                  <Eye size={14} className="mr-1" /> ดูข้อมูล
-                </button>
-              )}
-              <span className="text-[10px] sm:text-[11px] px-1.5 py-0.5 font-black rounded uppercase shadow-sm bg-white/20 text-white">
-                {order.status === "รับงาน" ? "ไปส่งเลย!" : order.status}
-              </span>
-            </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className={`inline-flex items-center gap-1.5 bg-white ${pill.color} text-[13px] font-bold px-2.5 py-1 rounded-full`}>
+              <span className={`w-2 h-2 rounded-full ${pill.dot}`} />
+              {pill.text}
+            </span>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setSelectedViewOrder(order); setShowContactInfo(false); }}
+              className="flex items-center gap-1 text-[13px] font-bold px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 transition cursor-pointer"
+            >
+              <Eye size={14} /> ดูข้อมูล
+            </button>
           </div>
 
           {order.address && (
-            <div className={`mb-2 shrink-0 flex items-center justify-between text-lg sm:text-xl p-3 text-white bg-black/30 border border-white/20 rounded-xl font-black shadow-inner`}>
-              <div className="flex items-start flex-1 overflow-hidden">
-                <MapPin size={22} className="mr-2 mt-0.5 shrink-0 text-white" />
-                <span className={`leading-relaxed ${isCompact ? "line-clamp-2" : "line-clamp-3"}`}>
-                  {isAddressUrl ? (
-                    <span className="text-blue-300 underline italic flex items-center">
-                      <LinkIcon size={18} className="mr-1 inline" /> ลิงก์แผนที่ลูกค้า
-                    </span>
-                  ) : (
-                    order.address
-                  )}
+            <div className="flex gap-2.5 items-start bg-black/25 rounded-[14px] p-3">
+              <MapPin size={22} className="shrink-0 mt-0.5" />
+              {isAddressUrl ? (
+                <span className="text-lg font-bold text-blue-200 underline flex items-center">
+                  <LinkIcon size={18} className="mr-1" /> ลิงก์แผนที่ลูกค้า
                 </span>
-              </div>
+              ) : (
+                <span className="text-lg font-bold leading-relaxed line-clamp-3">{order.address}</span>
+              )}
             </div>
           )}
 
           {order.menu && (
-            <div className={`mb-2 p-2.5 text-lg sm:text-xl bg-black/10 rounded-lg text-white font-bold whitespace-pre-line leading-snug shrink-0 shadow-sm`}>
+            <div className="bg-black/15 rounded-xl px-3 py-2.5 text-[17px] font-semibold leading-snug whitespace-pre-line">
               {order.menu}
             </div>
           )}
 
-          {order.image_url && (
-            <div className="flex flex-col gap-1.5 shrink-0 mb-2 items-center">
-              {order.image_url.split(",").filter(Boolean).map((url, i) => (
-                <div key={i} onClick={(e) => { e.stopPropagation(); setImageGallery({ urls: order.image_url!.split(",").filter(Boolean), startIndex: i }); }} className="relative w-[65%] rounded-lg overflow-hidden border border-white/20 shadow-sm cursor-pointer group/img bg-black/10" style={{ aspectRatio: "9/16" }}>
-                  <Image src={mediaUrl(url)} fill sizes="(max-width: 768px) 100vw, 33vw" alt="Order Evidence" className="object-cover block group-hover/img:scale-105 transition-transform duration-500" />
-                </div>
+          {images.length > 0 && (
+            <div className="flex flex-col gap-1.5 items-center">
+              {images.map((url, i) => (
+                <button
+                  type="button"
+                  key={i}
+                  onClick={(e) => { e.stopPropagation(); setImageGallery({ urls: images, startIndex: i }); }}
+                  className="relative w-[65%] rounded-xl overflow-hidden border border-white/20 cursor-pointer group/img bg-black/10"
+                  style={{ aspectRatio: "9/16" }}
+                >
+                  <Image src={mediaUrl(url)} fill sizes="(max-width: 768px) 100vw, 33vw" alt="รูปประกอบออเดอร์" className="object-cover group-hover/img:scale-105 transition-transform duration-500" />
+                </button>
               ))}
             </div>
           )}
 
           {order.details && (
-            <div className={`mb-2 p-2.5 bg-amber-500/20 border border-amber-500/30 rounded-lg text-amber-50 shrink-0 shadow-sm flex flex-col`}>
-              <div className="flex items-center text-[10px] text-amber-300 font-black uppercase tracking-wider mb-1">
-                <AlertTriangle size={12} className="mr-1" /> หมายเหตุ / โน๊ตจากลูกค้า
+            <div className="bg-amber-400/20 border border-amber-400/40 rounded-xl px-3 py-2.5">
+              <div className="text-xs font-bold text-amber-200 flex items-center gap-1 mb-0.5">
+                <AlertTriangle size={12} /> โน้ตจากลูกค้า
               </div>
-              <div className={`${isCompact ? "text-base" : "text-lg"} font-medium leading-relaxed line-clamp-2`}>
-                {order.details}
-              </div>
+              <div className="text-[15px] leading-relaxed line-clamp-3">{order.details}</div>
             </div>
           )}
 
-          <div className="mt-auto shrink-0 space-y-2.5">
-            <div className={`flex justify-between items-center ${isCompact ? "px-3 py-2.5" : "px-4 py-3"} bg-black/30 border border-white/20 rounded-xl shadow-inner`}>
-              <div className="flex items-center font-black text-white/90 text-sm">
-                <Clock size={16} className="mr-1.5 opacity-80" /> 
-                {order.start_time ? new Date(order.start_time).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) : "-"}
-              </div>
-              <div className={`text-xl sm:text-2xl font-black text-white flex items-center`}>
-                {order.payment_method && order.payment_method.includes("โอน") ? (
-                  <span className={`px-3 py-1.5 rounded-lg text-lg sm:text-xl uppercase font-black bg-blue-500/80 text-white shadow-md`}>โอนแล้ว</span>
-                ) : (
-                  order.total_price > 0 && (
-                    <>
-                      ฿{order.total_price}{" "}
-                      {order.payment_method && (
-                        <span className={`ml-2 px-2 py-1 rounded-lg text-sm sm:text-base uppercase font-black bg-white/30 text-white shadow-sm`}>
-                          {order.payment_method}
-                        </span>
-                      )}
-                    </>
-                  )
-                )}
-              </div>
-            </div>
+          <div className="mt-auto flex items-center justify-between gap-2 bg-black/25 rounded-xl px-3.5 py-2.5">
+            <span className="flex items-center gap-1.5 text-sm font-bold">
+              <Clock size={16} />
+              {order.start_time ? new Date(order.start_time).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) : "-"}
+            </span>
+            {isTransfer ? (
+              <span className="text-base font-extrabold px-3 py-1 rounded-[10px] bg-blue-600">โอนแล้ว</span>
+            ) : (
+              order.total_price > 0 && (
+                <span className="flex items-center gap-2">
+                  <span className="text-2xl font-extrabold tabular-nums">฿{order.total_price}</span>
+                  {order.payment_method && (
+                    <span className="text-[13px] font-bold px-2 py-0.5 rounded-lg bg-white/25">{order.payment_method}</span>
+                  )}
+                </span>
+              )
+            )}
           </div>
         </div>
 
-        <div className={`p-2 bg-black/20 flex shrink-0 ${isCompact ? "flex-col gap-1.5" : "flex-col sm:flex-row gap-1.5"}`}>
-          {activeTab === 'available' ? (
-            <button onClick={() => handleTakeJob(order)} className={`w-full py-2.5 text-xs sm:text-sm bg-white hover:bg-slate-100 text-slate-800 font-black uppercase tracking-widest transition-colors cursor-pointer flex items-center justify-center shrink-0 rounded-lg shadow-md active:scale-95`}>
-              <Zap size={16} className="mr-1.5 fill-blue-500 text-blue-500 animate-pulse" /> {isCompact ? "รับงาน" : "กดรับงานนี้"}
+        <div className="shrink-0 bg-black/20 px-4 pt-2.5 pb-3.5 flex flex-col gap-2.5">
+          {activeTab === "available" ? (
+            <button
+              onClick={() => handleTakeJob(order)}
+              className="w-full h-13 rounded-[14px] bg-white hover:bg-slate-100 text-slate-900 text-[17px] font-extrabold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer shadow-md"
+            >
+              <Zap size={18} className="fill-blue-600 text-blue-600" /> กดรับงานนี้
             </button>
           ) : (
             <>
-              <div className="flex flex-1 gap-1.5 w-full">
-                <button onClick={() => calculateRoute(order)} className={`flex-1 py-4 bg-black/30 text-white hover:bg-black/50 font-black text-lg sm:text-xl rounded-lg active:scale-95 border border-white/20 transition-colors flex justify-center items-center`}>
-                  <MapIcon size={24} className="mr-2" /> นำทาง
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  onClick={() => calculateRoute(order)}
+                  className="h-13 rounded-[14px] border border-white/30 bg-black/25 hover:bg-black/40 text-base font-bold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                >
+                  <Navigation size={20} /> นำทาง
                 </button>
-                <button onClick={() => handleDropJob(order.id)} className={`flex-1 py-4 bg-white/10 text-white hover:bg-rose-500 hover:border-rose-500 font-black text-lg sm:text-xl rounded-lg active:scale-95 border border-white/20 transition-colors flex justify-center items-center`}>
-                  <X size={24} className="mr-2" /> คืนงาน
+                <button
+                  onClick={() => handleDropJob(order.id)}
+                  className="h-13 rounded-[14px] border border-white/30 bg-white/10 hover:bg-rose-600 hover:border-rose-600 text-base font-bold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                >
+                  <X size={20} /> คืนงาน
                 </button>
               </div>
-              <button onClick={() => handleRiderAction(order)} disabled={!canAction(order)} className={`w-full py-5 mt-2 text-xl sm:text-2xl font-black rounded-lg transition-all cursor-pointer uppercase tracking-wider flex justify-center items-center ${canAction(order) ? "bg-white hover:bg-slate-100 text-slate-800 shadow-md active:scale-95" : "bg-black/20 text-white/50 border border-white/10 cursor-not-allowed"}`}>
-                {canAction(order) && <CheckCircle2 size={28} className="mr-2 text-emerald-500" />}
+              <button
+                onClick={() => handleRiderAction(order)}
+                disabled={!canAction(order)}
+                className={`h-15 rounded-2xl text-lg font-extrabold flex items-center justify-center gap-2.5 transition ${
+                  canAction(order)
+                    ? "bg-white hover:bg-slate-100 text-slate-900 shadow-md active:scale-95 cursor-pointer"
+                    : "border border-dashed border-white/40 bg-black/20 text-white/80 cursor-not-allowed"
+                }`}
+              >
+                {canAction(order) && <CheckCircle2 size={26} className="text-emerald-600" />}
                 {getActionBtnLabel(order)}
               </button>
             </>
           )}
         </div>
-      </div>
+      </article>
     );
   };
 
@@ -1133,139 +1142,182 @@ export default function RiderPage() {
     );
   }
 
+  const riderInitial = riderName.charAt(0) || "?";
+  const checkInTime = activeAttendance
+    ? new Date(activeAttendance.check_in).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })
+    : null;
+  const myBranchName = branches.find((b) => b.id === myBranchId)?.name;
+  const roleLabel =
+    currentUserRole === "rider" ? "ไรเดอร์"
+    : currentUserRole === "admin" ? "แอดมิน"
+    : currentUserRole === "superadmin" ? "ซูเปอร์แอดมิน"
+    : currentUserRole;
+  const historyByBranch = branches
+    .map((b) => ({ id: b.id, name: b.name, count: shiftCompletedOrders.filter((o) => o.branch_id === b.id).length }))
+    .filter((b) => b.count > 0);
+
   return (
-    <div className="h-dvh bg-slate-100 text-slate-800 font-sans flex flex-col overflow-hidden transition-colors duration-500">
-      
-      {/* 🌟 Header & ตอกบัตร */}
-      <div className="shrink-0 bg-white/90 backdrop-blur-xl text-slate-800 p-3.5 shadow-sm flex justify-between items-center border-b border-slate-200 z-30">
-        <div className="flex items-center">
-          <button onClick={() => setIsMenuOpen(true)} className="mr-2 p-1.5 hover:bg-slate-100 rounded-lg active:scale-90 transition-all cursor-pointer">
-            <Menu size={20} className="text-slate-600" />
+    <div className="h-dvh bg-slate-100 text-slate-900 font-sans flex flex-col overflow-hidden">
+
+      {/* Header */}
+      <header className="shrink-0 bg-white border-b border-slate-200 px-4 pt-4 pb-3 flex flex-col gap-3 z-30">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setIsMenuOpen(true)}
+            aria-label="เปิดเมนู"
+            className="w-11 h-11 rounded-[14px] bg-slate-100 hover:bg-slate-200 flex items-center justify-center shrink-0 active:scale-90 transition cursor-pointer"
+          >
+            <Menu size={22} className="text-slate-800" />
           </button>
-          <div>
-            <h1 className="text-base font-black tracking-tight flex items-center drop-shadow-sm">
-              <Zap className="mr-1 text-blue-600 fill-blue-600" size={16} /> RIDER APP
-            </h1>
-            <div className="text-[9px] text-slate-500 mt-0.5 flex items-center font-bold uppercase tracking-wider">
+          <div className="w-11 h-11 rounded-full bg-blue-700 text-white flex items-center justify-center font-bold text-lg shrink-0">
+            {riderInitial}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-[17px] font-bold leading-tight truncate">สวัสดี, {riderName}</div>
+            <div className="text-[13px] font-semibold flex items-center gap-1.5 mt-0.5">
               {myLocation ? (
-                <span className="flex items-center text-emerald-600">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.8)]"></div> GPS Active
-                </span>
+                <>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                  <span className="text-emerald-800 truncate">GPS พร้อม{checkInTime ? ` · เข้างาน ${checkInTime}` : ""}</span>
+                </>
               ) : (
-                <span className="opacity-70 animate-pulse text-amber-500">หาสัญญาณ...</span>
+                <span className="text-amber-700 animate-pulse">กำลังหาสัญญาณ GPS...</span>
               )}
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowRiderMap(true)}
+            aria-label="พิกัดเพื่อนไรเดอร์"
+            className="w-11 h-11 rounded-[14px] border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center shrink-0 active:scale-90 transition cursor-pointer"
+          >
+            <MapIcon size={22} className="text-slate-800" />
+          </button>
         </div>
-        
-        {/* 🌟 ส่วนแสดงชื่อ และ ช่องค้นหา */}
-        <div className="flex items-center gap-2">
-          
-          {/* 🌟 ช่องค้นหาสถานที่ (ไรเดอร์) 🌟 */}
-          <div className="relative">
-            <div className="flex items-center bg-white border-2 border-slate-300 hover:border-slate-400 rounded-full px-2 py-1.5 focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500 transition-all shadow-inner">
-              <Search size={14} className="text-slate-400 mr-1.5" />
-              <input
-                type="text"
-                placeholder="ค้นหาที่อยู่ / ค้นหาเลขบ้าน /หมู่บ้าน"
-                className="bg-transparent border-none outline-none text-[10px] sm:text-xs w-40 sm:w-56 md:w-72 font-bold text-slate-700 placeholder-slate-400"
-                value={locationSearchQuery}
-                onChange={(e) => handleLocationSearch(e.target.value)}
-                onFocus={() => { if (unifiedResults.length > 0) setShowSuggestions(true); }}
-                onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-              />
-              {locationSearchQuery && (
-                <button onClick={() => { setLocationSearchQuery(""); setUnifiedResults([]); setShowSuggestions(false); }} className="text-slate-400 hover:text-rose-500 transition-colors">
-                  <X size={12} strokeWidth={3} />
-                </button>
-              )}
-            </div>
 
-            {/* 🌟 Dropdown ผลลัพธ์ 🌟 */}
-            {showSuggestions && unifiedResults.length > 0 && (
-              <ul className="absolute right-0 top-full mt-2 w-[85vw] max-w-sm max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl divide-y divide-slate-100 z-50 thin-scrollbar">
-                {unifiedResults.map((item, idx) => (
-                  <li
-                    key={idx}
-                    className="p-3 hover:bg-slate-50 cursor-pointer transition-colors active:bg-slate-100"
-                    onClick={() => selectUnifiedResult(item)}
-                  >
-                    <div className="flex items-center">
-                      {item.type === "store" ? (
-                        <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center mr-3 shrink-0"><Store size={14} className="text-blue-500" /></div>
-                      ) : (
-                        <div className="w-8 h-8 rounded-full bg-rose-50 flex items-center justify-center mr-3 shrink-0"><MapIcon size={14} className="text-rose-500" /></div>
-                      )}
-                      <div className="flex-1 min-w-0 pr-2">
-                        <div className="font-black text-slate-800 text-sm truncate">{item.name}</div>
-                        <div className="text-[10px] text-slate-500 truncate mt-0.5 font-medium">{item.address}</div>
-                      </div>
-                      {item.distanceText && (
-                        <div className="shrink-0 text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-1 rounded-lg border border-blue-100">
-                          {item.distanceText}
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+        {/* ช่องค้นหาสถานที่ */}
+        <div className="relative">
+          <label className="flex items-center gap-2.5 h-12 px-3.5 bg-slate-100 rounded-[14px] text-slate-600 focus-within:ring-2 focus-within:ring-blue-600 focus-within:bg-white transition">
+            <Search size={20} className="shrink-0" />
+            <span className="sr-only">ค้นหาสถานที่</span>
+            <input
+              type="text"
+              placeholder="ค้นหาที่อยู่ เลขบ้าน หมู่บ้าน"
+              className="flex-1 min-w-0 bg-transparent border-none outline-none text-[15px] text-slate-900 placeholder-slate-500"
+              value={locationSearchQuery}
+              onChange={(e) => handleLocationSearch(e.target.value)}
+              onFocus={() => { if (unifiedResults.length > 0) setShowSuggestions(true); }}
+              onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+            />
+            {locationSearchQuery && (
+              <button
+                type="button"
+                aria-label="ล้างคำค้นหา"
+                onClick={() => { setLocationSearchQuery(""); setUnifiedResults([]); setShowSuggestions(false); }}
+                className="w-8 h-8 -mr-1.5 rounded-full flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-slate-200 transition cursor-pointer"
+              >
+                <X size={16} strokeWidth={2.5} />
+              </button>
             )}
-          </div>
+          </label>
 
+          {showSuggestions && unifiedResults.length > 0 && (
+            <ul className="absolute left-0 right-0 top-full mt-2 max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl divide-y divide-slate-100 z-50 thin-scrollbar">
+              {unifiedResults.map((item, idx) => (
+                <li
+                  key={idx}
+                  className="p-3 hover:bg-slate-50 cursor-pointer transition-colors active:bg-slate-100"
+                  onClick={() => selectUnifiedResult(item)}
+                >
+                  <div className="flex items-center">
+                    {item.type === "store" ? (
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center mr-3 shrink-0"><Store size={16} className="text-blue-600" /></div>
+                    ) : (
+                      <div className="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center mr-3 shrink-0"><MapPin size={16} className="text-rose-600" /></div>
+                    )}
+                    <div className="flex-1 min-w-0 pr-2">
+                      <div className="font-bold text-slate-900 text-sm truncate">{item.name}</div>
+                      <div className="text-xs text-slate-600 truncate mt-0.5">{item.address}</div>
+                    </div>
+                    {item.distanceText && (
+                      <div className="shrink-0 text-xs font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded-lg">
+                        {item.distanceText}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      </div>
+      </header>
 
       {hasLateRiderOrder && (
-        <div className="absolute top-16 left-0 right-0 z-40 px-4 pointer-events-none animate-in slide-in-from-top-5 duration-300">
-          <div className="bg-linear-to-r from-rose-600 to-red-600 text-white p-3.5 rounded-2xl shadow-xl shadow-rose-500/50 flex items-center gap-3 border border-rose-400">
-            <div className="bg-white/20 p-2 rounded-full animate-pulse shrink-0">
-              <AlertTriangle size={24} className="text-white animate-wiggle" />
-            </div>
-            <div>
-              <div className="font-black text-sm drop-shadow-md">ด่วน! คุณมีออเดอร์เกินกำหนดเวลา</div>
-              <div className="text-[10px] font-bold opacity-90 mt-0.5">กรุณารีบนำส่งลูกค้า ({lateRiderOrders.length} รายการ)</div>
-            </div>
+        <div role="alert" className="shrink-0 mx-4 mt-3 bg-rose-800 text-white rounded-2xl px-3.5 py-3 flex items-center gap-3 shadow-lg shadow-rose-800/30 animate-in slide-in-from-top-5 duration-300 z-20">
+          <AlertTriangle size={22} className="shrink-0 animate-wiggle" />
+          <div>
+            <div className="text-[15px] font-bold">มีออเดอร์เกินเวลา {lateRiderOrders.length} งาน</div>
+            <div className="text-[13px] opacity-90">รีบนำส่งลูกค้าก่อนนะครับ</div>
           </div>
         </div>
       )}
 
-      <div className="flex-1 w-full max-w-5xl mx-auto overflow-hidden flex flex-col relative">
-        
+      <div className="flex-1 min-h-0 w-full max-w-5xl mx-auto overflow-hidden flex flex-col relative">
+
         {activeTab === "available" && (
-          <div className="flex-1 flex flex-col h-full overflow-hidden w-full p-2 sm:p-4 pb-20 sm:pb-24 gap-2">
-            
-            <div className="flex justify-between items-center shrink-0 px-1 mb-1">
-              <h2 className="font-black text-slate-800 text-lg flex items-center">
-                งานว่าง <span className="ml-2 px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] rounded-md shadow-sm">{availableOrders.length}</span>
-              </h2>
+          <div className="flex-1 min-h-0 flex flex-col w-full pt-4 pb-24 gap-3">
+            <div className="grid grid-cols-2 gap-2.5 px-4 shrink-0">
+              <div className="bg-white rounded-2xl px-3.5 py-3 flex flex-col">
+                <span className="text-[13px] text-slate-600 font-medium">งานในมือ</span>
+                <span className="text-[22px] font-extrabold tabular-nums leading-tight">
+                  {activeOrders.length} <span className="text-[15px] text-slate-600 font-semibold">/ {orderLimit}</span>
+                </span>
+              </div>
+              <div className="bg-white rounded-2xl px-3.5 py-3 flex flex-col">
+                <span className="text-[13px] text-slate-600 font-medium">ส่งแล้ววันนี้</span>
+                <span className="text-[22px] font-extrabold tabular-nums leading-tight">
+                  {shiftCompletedOrders.length} <span className="text-[15px] text-slate-600 font-semibold">งาน</span>
+                </span>
+              </div>
             </div>
 
-            {/* 🌟 บังคับตอกบัตรก่อนเห็นงานว่าง (แอดมินดูได้เลย) */}
-            {!activeAttendance && currentUserRole !== 'admin' && currentUserRole !== 'superadmin' ? (
-              <div className="text-center bg-white rounded-4xl border border-slate-200 shadow-sm flex flex-col items-center justify-center mx-auto max-w-sm w-full flex-1 p-8 animate-in zoom-in duration-300">
-                <div className="w-24 h-24 bg-rose-50 rounded-full flex items-center justify-center mb-6 shadow-inner border border-rose-100">
-                  <Camera size={40} className="text-rose-500" />
+            <div className="flex items-baseline justify-between px-4.5 shrink-0">
+              <h2 className="text-xl font-extrabold">
+                งานว่าง <span className="text-blue-700">{availableOrders.length}</span>
+              </h2>
+              {availableOrders.length > 1 && <span className="text-[13px] text-slate-600">ปัดเพื่อดูงานถัดไป →</span>}
+            </div>
+
+            {/* บังคับตอกบัตรก่อนเห็นงานว่าง (แอดมินดูได้เลย) */}
+            {!activeAttendance && currentUserRole !== "admin" && currentUserRole !== "superadmin" ? (
+              <div className="mx-4 flex-1 bg-white rounded-3xl flex flex-col items-center justify-center text-center p-8 animate-in zoom-in duration-300">
+                <div className="w-20 h-20 bg-rose-50 rounded-full flex items-center justify-center mb-5">
+                  <Camera size={36} className="text-rose-600" />
                 </div>
-                <h3 className="text-slate-800 font-black mb-2 text-xl tracking-tight">ยังไม่ได้ตอกบัตรเข้างาน</h3>
-                <p className="text-sm text-slate-500 font-medium mb-8 leading-relaxed">
-                  ต้องถ่ายรูปเซลฟี่เพื่อตอกบัตรเข้างานก่อน<br/>จึงจะมองเห็นและรับงานว่างได้ครับ 📸
+                <h3 className="font-extrabold mb-1.5 text-xl">ยังไม่ได้ตอกบัตรเข้างาน</h3>
+                <p className="text-sm text-slate-600 mb-6 leading-relaxed">
+                  ถ่ายรูปเซลฟี่เพื่อเข้างานก่อน<br />จึงจะเห็นและรับงานว่างได้ครับ
                 </p>
-                <button onClick={() => handleOpenAttendanceCamera('in')} className="w-full py-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl font-black shadow-lg shadow-emerald-500/30 active:scale-95 transition-all text-base cursor-pointer">
-                  📸 ตอกบัตรเข้างาน
+                <button
+                  onClick={() => handleOpenAttendanceCamera("in")}
+                  className="w-full max-w-xs h-13 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-base active:scale-95 transition cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <Camera size={20} /> ตอกบัตรเข้างาน
                 </button>
               </div>
             ) : availableOrders.length === 0 ? (
-              <div className="text-center bg-white rounded-4xl border border-slate-200 shadow-sm flex flex-col items-center justify-center mx-auto max-w-xs w-full flex-1 p-6">
-                <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mb-4 shadow-inner">
-                  <PackageCheck size={36} className="text-blue-500" />
+              <div className="mx-4 flex-1 bg-white rounded-3xl flex flex-col items-center justify-center text-center p-6">
+                <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mb-4">
+                  <PackageCheck size={36} className="text-blue-600" />
                 </div>
-                <p className="text-slate-800 font-bold mb-1 text-base">ยังไม่มีงานเข้ามา</p>
-                <p className="text-xs text-slate-500 font-medium">รอแอดมินจ่ายงานสักครู่นะครับ ☕</p>
+                <p className="font-bold mb-1 text-base">ยังไม่มีงานเข้ามา</p>
+                <p className="text-sm text-slate-600">รอแอดมินจ่ายงานสักครู่นะครับ</p>
               </div>
             ) : (
-              <div className="flex-1 overflow-x-auto overflow-y-hidden snap-x snap-mandatory flex gap-2.5 items-stretch hide-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0 pb-2">
+              <div className="flex-1 min-h-0 flex gap-3 overflow-x-auto overflow-y-hidden snap-x snap-mandatory hide-scrollbar px-4 pt-1 pb-2 items-stretch">
                 {availableOrders.map((order, index) => {
-                  const branch = branches.find(b => b.id === order.branch_id);
+                  const branch = branches.find((b) => b.id === order.branch_id);
                   return renderCard(order, index, branch);
                 })}
               </div>
@@ -1274,28 +1326,33 @@ export default function RiderPage() {
         )}
 
         {activeTab === "jobs" && (
-          <div className="flex-1 flex flex-col overflow-hidden w-full pt-4 px-3 sm:px-5 pb-24 animate-in fade-in duration-500">
-            <div className="flex justify-between items-center mb-3 shrink-0">
-              <h2 className="font-black text-slate-800 text-lg flex items-center">
-                กำลังทำ
-                <span className="ml-2 px-2 py-0.5 bg-indigo-100 border border-indigo-200 text-indigo-700 text-[10px] rounded-md shadow-sm">
-                  {activeOrders.length} / {orderLimit}
-                </span>
-              </h2>
+          <div className="flex-1 min-h-0 flex flex-col w-full pt-4 pb-24 gap-3 animate-in fade-in duration-500">
+            <div className="flex items-center gap-3 px-4.5 shrink-0">
+              <div className="flex-1">
+                <h2 className="text-xl font-extrabold">งานของฉัน</h2>
+                <p className="text-[13px] text-slate-600 font-medium">ถืออยู่ {activeOrders.length} จากสูงสุด {orderLimit} งาน</p>
+              </div>
+              {orderLimit <= 6 && (
+                <div className="flex gap-1" aria-hidden="true">
+                  {Array.from({ length: orderLimit }).map((_, i) => (
+                    <span key={i} className={`w-5.5 h-2 rounded-full ${i < activeOrders.length ? "bg-blue-700" : "bg-slate-300"}`} />
+                  ))}
+                </div>
+              )}
             </div>
 
             {activeOrders.length === 0 ? (
-              <div className="text-center bg-white rounded-4xl border border-slate-200 shadow-sm flex flex-col items-center justify-center mx-auto max-w-xs w-full flex-1 p-6">
+              <div className="mx-4 flex-1 bg-white rounded-3xl flex flex-col items-center justify-center text-center p-6">
                 <div className="w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center mb-4">
-                  <CheckCircle2 size={36} className="text-emerald-500" />
+                  <CheckCircle2 size={36} className="text-emerald-600" />
                 </div>
-                <p className="text-slate-800 font-bold mb-1 text-base">ไม่มีงานค้างในมือ</p>
-                <p className="text-xs text-slate-500 font-medium">ไปดูที่ &quot;งานว่าง&quot; เพื่อรับงานต่อ 🛵</p>
+                <p className="font-bold mb-1 text-base">ไม่มีงานค้างในมือ</p>
+                <p className="text-sm text-slate-600">ไปที่ &quot;งานว่าง&quot; เพื่อรับงานต่อ</p>
               </div>
             ) : (
-              <div className="flex-1 overflow-x-auto overflow-y-hidden snap-x snap-mandatory flex gap-2.5 items-stretch hide-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0">
+              <div className="flex-1 min-h-0 flex gap-3 overflow-x-auto overflow-y-hidden snap-x snap-mandatory hide-scrollbar px-4 pt-1 pb-2 items-stretch">
                 {activeOrders.map((order, index) => {
-                  const branch = branches.find(b => b.id === order.branch_id);
+                  const branch = branches.find((b) => b.id === order.branch_id);
                   return renderCard(order, index, branch);
                 })}
               </div>
@@ -1304,186 +1361,232 @@ export default function RiderPage() {
         )}
 
         {activeTab === "history" && (
-          <div className="flex-1 overflow-y-auto hide-scrollbar pb-36 pt-4 px-3 sm:px-5 w-full animate-in fade-in duration-500 mx-auto max-w-2xl">
-            <h2 className="font-black text-slate-800 mb-4 text-lg flex items-center">
-              ประวัติรอบวันนี้
-              <span className="ml-2 px-2 py-0.5 bg-slate-200 border border-slate-300 text-slate-600 text-[10px] rounded-md shadow-sm">
-                {shiftCompletedOrders.length}
-              </span>
-            </h2>
-            <div className="space-y-3">
-              {shiftCompletedOrders.length === 0 ? (
-                <div className="text-center py-16 bg-white rounded-3xl border border-slate-200 shadow-sm">
-                  <History size={40} className="mx-auto mb-3 text-slate-300" />
-                  <p className="text-slate-500 font-bold text-base">ยังไม่มีงานที่สำเร็จ</p>
-                </div>
-              ) : (
-                shiftCompletedOrders.map((order, idx) => {
-                  const branch = branches.find(b => b.id === order.branch_id);
-                  const isMainBranch = branch?.id === branches[0]?.id;
-                  return (
-                    <div
-                      key={order.id}
-                      onClick={() => { setSelectedViewOrder(order); setShowContactInfo(false); }}
-                      className={`bg-white p-4 rounded-2xl shadow-sm border flex justify-between items-center cursor-pointer active:scale-95 transition-all hover:shadow-md group animate-in slide-in-from-bottom-2 ${isMainBranch ? 'border-red-200' : 'border-blue-200'}`}
-                      style={{ animationDelay: `${idx * 30}ms`, animationFillMode: "both" }}
-                    >
-                      <div className="flex items-center">
-                        <div className={`w-8 h-8 rounded-full transition-colors text-xs font-black flex items-center justify-center mr-3 border ${isMainBranch ? 'bg-red-50 text-red-600 border-red-100 group-hover:bg-red-600 group-hover:text-white' : 'bg-blue-50 text-blue-900 border-blue-100 group-hover:bg-blue-900 group-hover:text-white'}`}>
-                          {shiftCompletedOrders.length - idx}
-                        </div>
-                        <div>
-                          <div className="font-black text-slate-800 text-base group-hover:text-blue-600 transition-colors">
-                            {order.order_number}
-                          </div>
-                          <div className="text-[10px] text-slate-500 font-medium mt-1 flex items-center">
-                            <span className="font-black text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded mr-2 uppercase border border-blue-100">
-                              {order.job_type}
-                            </span>
-                            ส่งเมื่อ {order.end_time ? new Date(order.end_time).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) : "-"} น.
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2.5 py-1.5 rounded-lg flex items-center border border-emerald-100">
-                        <CheckCircle2 size={12} className="mr-1" /> สำเร็จ
-                      </div>
-                    </div>
-                  )
-                })
-              )}
+          <div className="flex-1 overflow-y-auto hide-scrollbar pb-32 pt-4 px-4 w-full mx-auto max-w-2xl animate-in fade-in duration-500 flex flex-col gap-3.5">
+            <div>
+              <h2 className="text-xl font-extrabold">ประวัติรอบวันนี้</h2>
+              <p className="text-[13px] text-slate-600 font-medium">
+                นับตั้งแต่ตัดรอบ {String(cutOff.h).padStart(2, "0")}:{String(cutOff.m).padStart(2, "0")} น.
+              </p>
             </div>
+
+            <section aria-label="สรุปวันนี้" className="bg-blue-700 text-white rounded-[20px] p-4.5 flex flex-col gap-3.5">
+              <div className="flex items-baseline gap-2">
+                <span className="text-[44px] font-extrabold leading-none tabular-nums">{shiftCompletedOrders.length}</span>
+                <span className="text-[17px] font-semibold">งานที่ส่งสำเร็จ</span>
+              </div>
+              {historyByBranch.length > 0 && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {historyByBranch.map((b) => (
+                    <div key={b.id} className="bg-white/15 rounded-xl px-3 py-2.5 flex flex-col">
+                      <span className="text-xs font-semibold truncate">{b.name}</span>
+                      <span className="text-xl font-extrabold">{b.count} งาน</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {shiftCompletedOrders.length === 0 ? (
+              <div className="text-center py-14 bg-white rounded-3xl">
+                <History size={40} className="mx-auto mb-3 text-slate-300" />
+                <p className="text-slate-600 font-bold text-base">ยังไม่มีงานที่สำเร็จ</p>
+              </div>
+            ) : (
+              <>
+                <h3 className="text-[17px] font-extrabold mt-1 px-0.5">รายการล่าสุด</h3>
+                <ul className="bg-white rounded-[20px] overflow-hidden divide-y divide-slate-100">
+                  {shiftCompletedOrders.map((order, idx) => {
+                    const branch = branches.find((b) => b.id === order.branch_id);
+                    const isMainBranch = branch?.id === branches[0]?.id;
+                    return (
+                      <li key={order.id} className="animate-in slide-in-from-bottom-2" style={{ animationDelay: `${idx * 30}ms`, animationFillMode: "both" }}>
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedViewOrder(order); setShowContactInfo(false); }}
+                          className="w-full min-h-17 px-4 py-3 flex items-center gap-3 text-left hover:bg-slate-50 active:bg-slate-100 transition cursor-pointer"
+                        >
+                          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isMainBranch ? "bg-red-600" : "bg-blue-900"}`} aria-hidden="true" />
+                          <span className="flex-1 min-w-0">
+                            <span className="block text-[17px] font-bold">{order.order_number}</span>
+                            <span className="block text-[13px] text-slate-600 truncate">
+                              {order.job_type}{branch?.name ? ` · ${branch.name}` : ""}
+                            </span>
+                          </span>
+                          <span className="flex flex-col items-end">
+                            <span className="text-[15px] font-bold tabular-nums">
+                              {order.end_time ? new Date(order.end_time).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) : "-"}
+                            </span>
+                            <span className="text-xs font-bold text-emerald-700">สำเร็จ</span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
           </div>
         )}
       </div>
 
-      <div className="fixed bottom-2 left-1/2 transform -translate-x-1/2 w-[92%] max-w-sm z-40">
-        <div className="bg-white/95 backdrop-blur-xl border border-slate-200 shadow-2xl rounded-2xl p-1 flex items-center justify-between">
-          <button
-            onClick={() => { 
-              setActiveTab("available"); 
-              if (currentUser?.id) fetchOrdersAndBranches(currentUser.id, currentUserRole); 
-            }}
-            className={`relative flex-1 flex flex-col items-center py-2.5 rounded-xl transition-all cursor-pointer ${activeTab === "available" ? "bg-blue-50 text-blue-600 shadow-inner border border-blue-100" : "text-slate-400 hover:text-slate-600 hover:bg-slate-50"}`}
-          >
-            <Zap size={20} className={`mb-1 transition-all ${activeTab === "available" ? "fill-blue-600" : ""}`} />
-            <span className="text-[9px] font-black uppercase tracking-widest flex items-center gap-1">งานว่าง <RefreshCw size={10} /></span>
-            {availableOrders.length > 0 && (
-              <span className="absolute top-1.5 right-1/4 translate-x-2 bg-red-500 text-white text-[9px] font-black rounded-full h-4 min-w-4 px-1 flex items-center justify-center animate-bounce shadow-md">
-                {availableOrders.length}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveTab("jobs")}
-            className={`relative flex-1 flex flex-col items-center py-2.5 rounded-xl transition-all cursor-pointer ${activeTab === "jobs" ? "bg-blue-50 text-blue-600 shadow-inner border border-blue-100" : "text-slate-400 hover:text-slate-600 hover:bg-slate-50"}`}
-          >
-            <ClipboardList size={20} className="mb-1" />
-            <span className="text-[9px] font-black uppercase tracking-widest">งานของฉัน</span>
-            {activeOrders.length > 0 && (
-              <span className="absolute top-1.5 right-1/4 translate-x-2 bg-blue-600 text-white text-[9px] font-black rounded-full h-4 min-w-4 px-1 flex items-center justify-center shadow-md">
-                {activeOrders.length}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveTab("history")}
-            className={`relative flex-1 flex flex-col items-center py-2.5 rounded-xl transition-all cursor-pointer ${activeTab === "history" ? "bg-blue-50 text-blue-600 shadow-inner border border-blue-100" : "text-slate-400 hover:text-slate-600 hover:bg-slate-50"}`}
-          >
-            <History size={20} className="mb-1" />
-            <span className="text-[9px] font-black uppercase tracking-widest">ประวัติ</span>
-          </button>
-        </div>
-      </div>
+      {/* แถบเมนูล่าง */}
+      <nav aria-label="เมนูหลัก" className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-40 bg-white rounded-[22px] shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1.5 grid grid-cols-3 gap-1">
+        <button
+          type="button"
+          aria-current={activeTab === "available" ? "page" : undefined}
+          onClick={() => {
+            setActiveTab("available");
+            if (currentUser?.id) fetchOrdersAndBranches(currentUser.id, currentUserRole);
+          }}
+          className={`relative h-14.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${activeTab === "available" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
+        >
+          <Zap size={22} className={activeTab === "available" ? "fill-blue-700" : ""} />
+          <span className={`text-[13px] ${activeTab === "available" ? "font-bold" : "font-semibold"}`}>งานว่าง</span>
+          {availableOrders.length > 0 && (
+            <span className="absolute top-1.5 right-[22%] min-w-5 h-5 px-1 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center">
+              {availableOrders.length}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          aria-current={activeTab === "jobs" ? "page" : undefined}
+          onClick={() => setActiveTab("jobs")}
+          className={`relative h-14.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${activeTab === "jobs" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
+        >
+          <ClipboardList size={22} />
+          <span className={`text-[13px] ${activeTab === "jobs" ? "font-bold" : "font-semibold"}`}>งานของฉัน</span>
+          {activeOrders.length > 0 && (
+            <span className="absolute top-1.5 right-[18%] min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center">
+              {activeOrders.length}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          aria-current={activeTab === "history" ? "page" : undefined}
+          onClick={() => setActiveTab("history")}
+          className={`relative h-14.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${activeTab === "history" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
+        >
+          <History size={22} />
+          <span className={`text-[13px] ${activeTab === "history" ? "font-bold" : "font-semibold"}`}>ประวัติ</span>
+        </button>
+      </nav>
 
-      {/* 🌟 เมนูด้านข้าง (Hamburger Menu) */}
+      {/* เมนูด้านข้าง */}
       {isMenuOpen && (
         <div className="fixed inset-0 flex" style={{ zIndex: 110 }}>
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300" onClick={() => setIsMenuOpen(false)}></div>
-          <div className="relative w-4/5 max-w-xs bg-white h-full shadow-2xl flex flex-col animate-in slide-in-from-left duration-300 z-10 rounded-r-4xl overflow-hidden">
-            <div className="bg-linear-to-br from-blue-600 to-indigo-800 p-6 text-white relative">
-              <button onClick={() => setIsMenuOpen(false)} className="absolute top-5 right-5 p-1.5 bg-white/10 rounded-full hover:bg-white/20 transition-all cursor-pointer active:scale-90 border border-white/20">
-                <X size={16} />
-              </button>
-              <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center mb-4 text-xl font-black shadow-inner border border-white/30 text-white">
-                {riderName.charAt(0)}
-              </div>
-              <h2 className="font-black text-xl mb-1 tracking-tight text-white">{riderName}</h2>
-              <p className="text-blue-200 text-[10px] flex items-center font-bold tracking-wide">
-                <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1.5 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span> พร้อมรับงานเสมอ
-              </p>
-            </div>
-            <div className="flex-1 p-4 space-y-2 overflow-y-auto bg-slate-50">
-              {/* 🌟 ปุ่มตอกบัตรเข้า-ออก (ย้ายจาก Header) */}
-              {activeAttendance ? (
-                <button onClick={() => { setIsMenuOpen(false); setCameraAction('out'); setShowCameraModal(true); }} className="w-full py-3 mb-2 bg-rose-100 text-rose-600 rounded-xl text-sm font-black shadow-sm border border-rose-200 active:scale-95 transition-all cursor-pointer flex justify-center items-center">
-                  <LogOut size={16} className="mr-2" /> ออกงาน
-                </button>
-              ) : (
-                <button onClick={() => { setIsMenuOpen(false); setCameraAction('in'); setShowCameraModal(true); }} className="w-full py-3 mb-2 bg-emerald-100 text-emerald-600 rounded-xl text-sm font-black shadow-sm border border-emerald-200 active:scale-95 transition-all cursor-pointer flex justify-center items-center">
-                  <Clock size={16} className="mr-2" /> เข้างาน
-                </button>
-              )}
-
-              {(currentUserRole === "admin" || currentUserRole === "superadmin") && (
-                <Link
-                  href="/home"
-                  prefetch={false}
-                  className="w-full flex items-center p-4 text-slate-600 hover:bg-rose-50 hover:text-rose-700 rounded-2xl transition-all font-bold border border-transparent hover:border-rose-100 group"
+          <div className="fixed inset-0 bg-slate-900/55 animate-in fade-in duration-300" onClick={() => setIsMenuOpen(false)} />
+          <aside aria-label="เมนูด้านข้าง" className="relative w-[81%] max-w-80 h-full bg-slate-50 rounded-r-[28px] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-left duration-300 z-10">
+            <div className="bg-white px-5 pt-6 pb-5 flex flex-col gap-4 border-b border-slate-200">
+              <div className="flex items-start justify-between">
+                <div className="w-15 h-15 rounded-[20px] bg-blue-700 text-white flex items-center justify-center text-[26px] font-extrabold">
+                  {riderInitial}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMenuOpen(false)}
+                  aria-label="ปิดเมนู"
+                  className="w-11 h-11 rounded-[14px] bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center active:scale-90 transition cursor-pointer"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center mr-4 group-hover:scale-110 transition-transform">
-                    <Store size={20} className="text-rose-600" />
+                  <X size={20} />
+                </button>
+              </div>
+              <div>
+                <div className="text-[22px] font-extrabold leading-tight">{riderName}</div>
+                <div className="text-sm text-slate-600 font-medium mt-1">
+                  {roleLabel}{myBranchName ? ` · ${myBranchName}` : ""}
+                </div>
+              </div>
+
+              {activeAttendance ? (
+                <div className="bg-emerald-50 rounded-2xl py-3 pr-3 pl-3.5 flex items-center gap-3">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-1.5 text-[13px] font-bold text-emerald-800">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" /> เข้างานแล้ว
+                    </div>
+                    <div className="text-xl font-extrabold text-emerald-950 tabular-nums">{checkInTime} น.</div>
                   </div>
-                  กลับหน้าเลือกสาขา
-                </Link>
+                  <button
+                    type="button"
+                    onClick={() => { setIsMenuOpen(false); setCameraAction("out"); setShowCameraModal(true); }}
+                    className="h-11 px-4 rounded-xl bg-white text-rose-800 text-[15px] font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition cursor-pointer"
+                  >
+                    <LogOut size={18} /> ออกงาน
+                  </button>
+                </div>
+              ) : (
+                <div className="bg-slate-100 rounded-2xl py-3 pr-3 pl-3.5 flex items-center gap-3">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-1.5 text-[13px] font-bold text-slate-600">
+                      <span className="w-2 h-2 rounded-full bg-slate-400" /> ยังไม่ได้เข้างาน
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setIsMenuOpen(false); setCameraAction("in"); setShowCameraModal(true); }}
+                    className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[15px] font-bold flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                  >
+                    <Clock size={18} /> เข้างาน
+                  </button>
+                </div>
               )}
-              <button onClick={() => { setIsMenuOpen(false); setShowDashboard(true); }} className="w-full flex items-center p-3 text-slate-700 bg-white hover:bg-blue-50 hover:text-blue-700 rounded-xl transition-all text-sm font-bold cursor-pointer border border-slate-200 shadow-sm group">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center mr-3 group-hover:bg-blue-100 transition-colors">
-                  <LayoutDashboard size={16} className="text-blue-600" />
-                </div>
-                Dashboard ของฉัน
-              </button>
-              
-              <Link
-                href="/schedule"
-                prefetch={false}
-                className="w-full flex items-center p-3 text-slate-700 bg-white hover:bg-teal-50 hover:text-teal-700 rounded-xl transition-all text-sm font-bold cursor-pointer border border-slate-200 shadow-sm group"
-              >
-                <div className="w-8 h-8 rounded-lg bg-teal-50 flex items-center justify-center mr-3 group-hover:bg-teal-100 transition-colors">
-                  <Calendar size={16} className="text-teal-600" />
-                </div>
-                ตารางงาน (Schedule)
-              </Link>
-
-              <button onClick={() => { setIsMenuOpen(false); setShowRiderMap(true); }} 
-                className="w-full flex items-center p-3 text-slate-700 bg-white hover:bg-emerald-50 hover:text-emerald-700 rounded-xl transition-all text-sm font-bold cursor-pointer border border-slate-200 shadow-sm group">
-                <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center mr-3 group-hover:bg-emerald-100 transition-colors">
-                  <MapPinned size={16} className="text-emerald-600" />
-                </div>
-                พิกัดเพื่อนไรเดอร์ (รวมสาขา)
-              </button>
-
-              <div className="h-px bg-slate-200 my-2"></div>
-              
-              <Link 
-                href="/dorms"
-                className="w-full flex items-center p-3 text-slate-700 bg-white hover:bg-indigo-50 hover:text-indigo-700 rounded-xl transition-all text-sm font-bold cursor-pointer border border-slate-200 shadow-sm group"
-              >
-                <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center mr-3 group-hover:bg-indigo-100 transition-colors">
-                  <Store size={16} className="text-indigo-600" />
-                </div>
-                <div className="text-left">
-                  <div className="leading-tight">เพิ่มหมุดที่อยู่</div>
-                  <div className="text-[9px] text-slate-400 uppercase tracking-widest mt-0.5">ปักหมุดที่ยังไม่มีหรือยังไม่เคยไปหรืออัพเดทที่มีอยู่</div>
-                </div>
-              </Link>
             </div>
-            
-            <div className="p-4 border-t border-slate-200 bg-white">
-              <button onClick={() => { setIsMenuOpen(false); handleLogout(); }} className="w-full flex items-center justify-center p-3 text-rose-600 bg-rose-50 border border-rose-100 hover:bg-rose-600 hover:text-white rounded-xl transition-all text-sm font-black cursor-pointer shadow-sm active:scale-95">
-                <LogOut size={16} className="mr-2" /> ออกจากระบบ
+
+            <nav aria-label="เมนู" className="flex-1 overflow-y-auto px-4 py-4.5 flex flex-col gap-4.5">
+              {(currentUserRole === "admin" || currentUserRole === "superadmin") && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-[13px] font-bold text-slate-600 px-1.5">แอดมิน</span>
+                  <div className="bg-white rounded-[18px] overflow-hidden shadow-sm">
+                    <DrawerItem href="/home" icon={<Store size={20} />} tint="bg-rose-100 text-rose-700" label="กลับหน้าเลือกสาขา" />
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <span className="text-[13px] font-bold text-slate-600 px-1.5">งานของฉัน</span>
+                <div className="bg-white rounded-[18px] overflow-hidden shadow-sm divide-y divide-slate-100">
+                  <DrawerItem
+                    onClick={() => { setIsMenuOpen(false); setShowDashboard(true); }}
+                    icon={<LayoutDashboard size={20} />}
+                    tint="bg-blue-100 text-blue-700"
+                    label="Dashboard ของฉัน"
+                  />
+                  <DrawerItem href="/schedule" icon={<Calendar size={20} />} tint="bg-teal-100 text-teal-700" label="ตารางงาน" />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <span className="text-[13px] font-bold text-slate-600 px-1.5">แผนที่</span>
+                <div className="bg-white rounded-[18px] overflow-hidden shadow-sm divide-y divide-slate-100">
+                  <DrawerItem
+                    onClick={() => { setIsMenuOpen(false); setShowRiderMap(true); }}
+                    icon={<MapIcon size={20} />}
+                    tint="bg-emerald-100 text-emerald-700"
+                    label="พิกัดเพื่อนไรเดอร์"
+                    sub="ดูสดทุกสาขา"
+                  />
+                  <DrawerItem
+                    href="/dorms"
+                    icon={<MapPinned size={20} />}
+                    tint="bg-indigo-100 text-indigo-700"
+                    label="เพิ่มหมุดที่อยู่"
+                    sub="ปักหมุดใหม่ หรืออัปเดตหมุดเดิม"
+                  />
+                </div>
+              </div>
+            </nav>
+
+            <div className="px-4 pt-3.5 pb-5 border-t border-slate-200 bg-white">
+              <button
+                type="button"
+                onClick={() => { setIsMenuOpen(false); handleLogout(); }}
+                className="w-full h-12.5 rounded-[14px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-base font-bold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+              >
+                <LogOut size={18} /> ออกจากระบบ
               </button>
             </div>
-          </div>
+          </aside>
         </div>
       )}
 
@@ -1772,4 +1875,30 @@ function canAction(order: RiderOrder) {
 
 function getActionBtnLabel(order: RiderOrder) {
   return order.status === "รับงาน" ? "ส่งลูกค้าสำเร็จ" : "รอครัวทำอาหาร...";
+}
+
+function DrawerItem({ icon, tint, label, sub, onClick, href }: {
+  icon: ReactNode;
+  tint: string;
+  label: string;
+  sub?: string;
+  onClick?: () => void;
+  href?: string;
+}) {
+  const inner = (
+    <>
+      <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${tint}`}>{icon}</span>
+      <span className="flex-1 min-w-0 text-left">
+        <span className="block text-base font-semibold text-slate-900">{label}</span>
+        {sub && <span className="block text-[13px] text-slate-600 leading-snug">{sub}</span>}
+      </span>
+      <ChevronRight size={18} className="text-slate-400 shrink-0" />
+    </>
+  );
+  const cls = "w-full min-h-15 px-3.5 py-2 flex items-center gap-3 hover:bg-slate-50 active:bg-slate-100 transition cursor-pointer";
+  return href ? (
+    <Link href={href} prefetch={false} className={cls}>{inner}</Link>
+  ) : (
+    <button type="button" onClick={onClick} className={cls}>{inner}</button>
+  );
 }
