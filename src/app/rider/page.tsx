@@ -53,8 +53,8 @@ import { useRiderLiveSender } from "@/hooks/useRiderLive";
 const SHOP_LAT = 16.24813;
 const SHOP_LNG = 103.242206;
 
+// หน้าไรเดอร์ไม่แสดงออเดอร์ Shopee ให้ใครเห็นเลย (รวมแอดมิน)
 const EXCLUDED_JOB_TYPE = "shopee";
-const ADMIN_ROLES = ["admin", "superadmin"]; // Roles that can see all job types
 
 interface Branch {
   id: string;
@@ -203,10 +203,8 @@ export default function RiderPage() {
     }
   };
 
-  const fetchOrdersAndBranches = useCallback(async (userId: string, role: string) => {
+  const fetchOrdersAndBranches = useCallback(async (userId: string) => {
     if (!userId) return;
-
-    const isSuper = ADMIN_ROLES.includes(role);
 
     const { data: limitData } = await supabase.from("store_settings").select("rider_order_limit").eq("id", 1).single();
     if (limitData && limitData.rider_order_limit) setOrderLimit(limitData.rider_order_limit);
@@ -219,9 +217,7 @@ export default function RiderPage() {
       .select("*")
       .eq("rider_id", userId);
     
-    if (!isSuper) {
-        myJobsQuery = myJobsQuery.or(`job_type.is.null,job_type.neq.${EXCLUDED_JOB_TYPE}`);
-    }
+    myJobsQuery = myJobsQuery.or(`job_type.is.null,job_type.neq.${EXCLUDED_JOB_TYPE}`);
     
     // 🌟 แก้ไขจุดที่ 1: เปลี่ยนเป็นดึงจาก "ใหม่ไปเก่า" (false) และเอามาแค่ 150 บิลล่าสุด
     const { data: myJobs } = await myJobsQuery.order("created_at", { ascending: false }).limit(150);
@@ -232,9 +228,7 @@ export default function RiderPage() {
       .is("rider_id", null)
       .or("is_archived.is.null,is_archived.eq.false"); 
 
-    if (!isSuper) {
-        availableJobsQuery = availableJobsQuery.or(`job_type.is.null,job_type.neq.${EXCLUDED_JOB_TYPE}`);
-    }
+    availableJobsQuery = availableJobsQuery.or(`job_type.is.null,job_type.neq.${EXCLUDED_JOB_TYPE}`);
     
     // 🌟 แก้ไขจุดที่ 2: ดึงงานว่างแค่ 150 งานล่าสุดเช่นกัน
     const { data: availableJobs } = await availableJobsQuery.order("created_at", { ascending: false }).limit(150);
@@ -335,7 +329,7 @@ export default function RiderPage() {
         setMyBranchId("all"); // 🌟 กำหนดให้เป็น 'all' จะได้ไม่โดนบล็อก
       }
       
-      await fetchOrdersAndBranches(currentUserId, profile?.role || "rider");
+      await fetchOrdersAndBranches(currentUserId);
       setIsCheckingAuth(false);
     };
 
@@ -357,13 +351,11 @@ export default function RiderPage() {
     };
   }, [fetchOrdersAndBranches, currentUserRole]); // Added currentUserRole to dependencies
 
-  const handleRealtimeUpdate = useCallback((payload: SupabaseRealtimePayload<RiderOrder>, role: string) => {
+  const handleRealtimeUpdate = useCallback((payload: SupabaseRealtimePayload<RiderOrder>) => {
     const { eventType, new: newRecord, old: oldRecord, table } = payload;
     
     if (table !== 'orders' || !currentUser) return;
     
-    const isSuper = ADMIN_ROLES.includes(role);
-
     switch (eventType) {
       case 'INSERT': {
         const newOrder = newRecord as RiderOrder;
@@ -373,7 +365,7 @@ export default function RiderPage() {
           !newOrder.is_archived &&
           ["New", "ออเดอร์ใหม่", "กำลังทำ", "รับงาน"].includes(newOrder.status) &&
           (myBranchId === "all" || newOrder.branch_id === myBranchId) &&
-          (isSuper || newOrder.job_type !== EXCLUDED_JOB_TYPE);
+          newOrder.job_type !== EXCLUDED_JOB_TYPE;
 
         if (isAvailableForMe) {
           setOrders(prevOrders => {
@@ -396,7 +388,7 @@ export default function RiderPage() {
           const mergedOrder = existingOrder ? { ...existingOrder, ...updatedOrder } : updatedOrder;
 
           // 🌟 2. ใช้ mergedOrder ในการเช็คเงื่อนไขแทน
-          const isMyJob = mergedOrder.rider_id === currentUser.id && !mergedOrder.is_archived && !mergedOrder.is_deleted && (isSuper || mergedOrder.job_type !== EXCLUDED_JOB_TYPE);
+          const isMyJob = mergedOrder.rider_id === currentUser.id && !mergedOrder.is_archived && !mergedOrder.is_deleted && mergedOrder.job_type !== EXCLUDED_JOB_TYPE;
           
           const isAvailableJob = 
             mergedOrder.rider_id === null &&
@@ -404,7 +396,7 @@ export default function RiderPage() {
             !mergedOrder.is_archived &&
             ["New", "ออเดอร์ใหม่", "กำลังทำ", "รับงาน"].includes(mergedOrder.status) &&
             (myBranchId === "all" || mergedOrder.branch_id === myBranchId) &&
-            (isSuper || mergedOrder.job_type !== EXCLUDED_JOB_TYPE);
+            mergedOrder.job_type !== EXCLUDED_JOB_TYPE;
           
           const shouldBeVisible = isMyJob || isAvailableJob;
 
@@ -440,25 +432,72 @@ export default function RiderPage() {
 
   useEffect(() => {
     if (!currentUser) return;
-    
-    const riderChannel: RealtimeChannel = supabase.channel("orders-channel");
+    const userId = currentUser.id;
+    let hasSubscribed = false;
 
+    const onOrderChange = (payload: SupabaseRealtimePayload<RiderOrder>) => handleRealtimeUpdate(payload);
+    // ให้ Supabase คัดออเดอร์ Shopee ทิ้งตั้งแต่ต้นทาง (หน้าไรเดอร์ไม่แสดงอยู่แล้ว) → ประหยัดเน็ต/แบต/โควตา
+    const notShopee = `job_type=neq.${EXCLUDED_JOB_TYPE}`;
+
+    const riderChannel: RealtimeChannel = supabase.channel("orders-channel");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (riderChannel as any)
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, (payload: SupabaseRealtimePayload<RiderOrder>) => handleRealtimeUpdate(payload, currentUserRole))
-      .subscribe();
-      
-    return () => { 
-      supabase.removeChannel(riderChannel); 
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders", filter: notShopee }, onOrderChange)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders", filter: notShopee }, onOrderChange)
+      // DELETE กรองตามคอลัมน์ไม่ได้ ฟังทั้งหมด (เกิดไม่บ่อย)
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "orders" }, onOrderChange)
+      .subscribe((status: string) => {
+        if (status !== "SUBSCRIBED") return;
+        // ต่อกลับได้หลังเน็ตหลุด → ดึงใหม่ เก็บสิ่งที่พลาดไประหว่างหลุด
+        if (hasSubscribed) fetchOrdersAndBranches(userId);
+        hasSubscribed = true;
+      });
+
+    const onOnline = () => fetchOrdersAndBranches(userId);
+    window.addEventListener("online", onOnline);
+
+    return () => {
+      window.removeEventListener("online", onOnline);
+      supabase.removeChannel(riderChannel);
     };
-  }, [currentUser, handleRealtimeUpdate, currentUserRole]); // Added currentUserRole to dependencies
+  }, [currentUser, handleRealtimeUpdate, fetchOrdersAndBranches]);
+
+  // สถานะเข้างาน/ออกงานแบบสด (เช่น แอดมินกดให้ออกงานจากอีกเครื่อง)
+  // ต้องเปิด Realtime ให้ตาราง rider_attendance ก่อน: migration 20261129_rider_attendance_realtime.sql
+  useEffect(() => {
+    if (!currentUser) return;
+    type AttRow = ActiveAttendance & { rider_id?: string };
+    const attChannel = supabase
+      .channel(`rider-attendance-${currentUser.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "rider_attendance", filter: `rider_id=eq.${currentUser.id}` },
+        (payload: { eventType: string; new: Partial<AttRow>; old: Partial<AttRow> }) => {
+          if (payload.eventType === "DELETE") {
+            setActiveAttendance((prev) => (prev && prev.id === payload.old.id ? null : prev));
+            return;
+          }
+          const row = payload.new;
+          if (!row.id || !row.check_in) return;
+          if (row.check_out) {
+            setActiveAttendance((prev) => (prev && prev.id === row.id ? null : prev));
+          } else {
+            setActiveAttendance({ id: row.id, check_in: row.check_in, check_out: null });
+          }
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(attChannel);
+    };
+  }, [currentUser]);
 
   // 🌟 Auto-sync when app comes to foreground
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && currentUser) {
         console.log("App is visible, auto-syncing orders...");
-        fetchOrdersAndBranches(currentUser.id, currentUserRole);
+        fetchOrdersAndBranches(currentUser.id);
       }
     };
 
@@ -661,7 +700,7 @@ export default function RiderPage() {
       );
     } else {
       showAlert("อ๊ะ!", "งานนี้มีเพื่อนไรเดอร์ท่านอื่นกดรับไปก่อนแล้วครับ 😢", "error");
-      fetchOrdersAndBranches(currentUser.id, currentUserRole);
+      fetchOrdersAndBranches(currentUser.id);
     }
   };
 
@@ -689,7 +728,7 @@ export default function RiderPage() {
         
         if (error) {
           showAlert("เกิดข้อผิดพลาด", "อัปเดตไม่สำเร็จ", "error");
-          fetchOrdersAndBranches(currentUser!.id, currentUserRole); // ถ้าเน็ตหลุด ค่อยโหลดข้อมูลเก่ากลับมาโชว์
+          fetchOrdersAndBranches(currentUser!.id); // ถ้าเน็ตหลุด ค่อยโหลดข้อมูลเก่ากลับมาโชว์
         } else {
           if (nextStatus === "ส่งแล้ว/เสร็จ") {
             setShowDeliveryDone(true);
@@ -716,7 +755,7 @@ export default function RiderPage() {
         } else {
           showAlert("เรียบร้อย!", "คืนงานให้ระบบกลางแล้ว", "success");
           setActiveTab("available");
-          fetchOrdersAndBranches(currentUser.id, currentUserRole);
+          fetchOrdersAndBranches(currentUser.id);
 
           const orderNum = orders.find(o => o.id === orderId)?.order_number || "ล่าสุด";
           notifyRoles(
@@ -860,12 +899,18 @@ export default function RiderPage() {
     );
   };
 
-  const availableOrders = orders.filter((o) => {
-    if (o.rider_id || !["New", "ออเดอร์ใหม่", "กำลังทำ", "รับงาน"].includes(o.status)) return false;
-    if (myBranchId === "all") return true;
-    return o.branch_id === myBranchId;
-  });
-  const activeOrders = orders.filter((o) => o.rider_id === currentUser?.id && o.status !== "ส่งแล้ว/เสร็จ");
+  // การ์ดเรียงจากใหม่ไปเก่า (ออเดอร์ล่าสุดอยู่ใบแรก)
+  const newestFirst = (a: RiderOrder, b: RiderOrder) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  const availableOrders = orders
+    .filter((o) => {
+      if (o.rider_id || !["New", "ออเดอร์ใหม่", "กำลังทำ", "รับงาน"].includes(o.status)) return false;
+      if (myBranchId === "all") return true;
+      return o.branch_id === myBranchId;
+    })
+    .sort(newestFirst);
+  const activeOrders = orders
+    .filter((o) => o.rider_id === currentUser?.id && o.status !== "ส่งแล้ว/เสร็จ")
+    .sort(newestFirst);
   const completedOrders = orders.filter((o) => o.rider_id === currentUser?.id && o.status === "ส่งแล้ว/เสร็จ");
   
   const lateRiderOrders = activeOrders.filter(o => 
@@ -921,17 +966,17 @@ export default function RiderPage() {
     return (
       <article
         key={order.id}
-        className={`w-[80vw] max-w-85 h-full shrink-0 snap-center rounded-[20px] overflow-hidden flex flex-col text-white transform-gpu ${isMainBranch ? "bg-red-700 shadow-lg shadow-red-700/25" : "bg-blue-900 shadow-lg shadow-blue-900/25"} ${isLate ? "ring-[3px] ring-amber-400" : ""} ${isTaking ? "gl-fly" : ""}`}
+        className={`w-[86vw] max-w-90 h-full shrink-0 snap-center rounded-[20px] overflow-hidden flex flex-col text-white transform-gpu ${isMainBranch ? "bg-red-700 shadow-lg shadow-red-700/25" : "bg-blue-900 shadow-lg shadow-blue-900/25"} ${isLate ? "ring-[3px] ring-amber-400" : ""} ${isTaking ? "gl-fly" : ""}`}
         style={{ animation: `fadeIn 0.5s ease-out ${idx * 0.05}s both`, willChange: "transform, opacity" }}
       >
-        <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar p-4 flex flex-col gap-2.5">
+        <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar p-3 flex flex-col gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[22px] font-extrabold leading-none mr-0.5">{order.order_number}</span>
-            <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-black/30 truncate max-w-24">{branch?.name || "ไม่ระบุ"}</span>
-            {order.job_type && <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-white/20">{order.job_type}</span>}
+            <span className="text-xs font-bold px-1.5 py-0.5 rounded-md bg-black/30 truncate max-w-24">{branch?.name || "ไม่ระบุ"}</span>
+            {order.job_type && <span className="text-xs font-bold px-1.5 py-0.5 rounded-md bg-white/20">{order.job_type}</span>}
             {order.status !== "ส่งแล้ว/เสร็จ" && (
               <span
-                className={`ml-auto flex items-center gap-1 text-[13px] font-bold px-2 py-0.5 rounded-lg ${
+                className={`ml-auto flex items-center gap-1 text-[13px] font-bold px-1.5 py-0.5 rounded-md ${
                   isLate ? "bg-white text-rose-800" : isNearLate ? "bg-amber-400 text-amber-950" : "bg-black/30"
                 }`}
               >
@@ -942,34 +987,34 @@ export default function RiderPage() {
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className={`inline-flex items-center gap-1.5 bg-white ${pill.color} text-[13px] font-bold px-2.5 py-1 rounded-full`}>
+            <span className={`inline-flex items-center gap-1.5 bg-white ${pill.color} text-[13px] font-bold px-2.5 py-0.5 rounded-full`}>
               <span className={`w-2 h-2 rounded-full ${pill.dot}`} />
               {pill.text}
             </span>
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setSelectedViewOrder(order); setShowContactInfo(false); }}
-              className="flex items-center gap-1 text-[13px] font-bold px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 transition cursor-pointer"
+              className="flex items-center gap-1 text-[13px] font-bold px-2 py-1 rounded-md bg-white/15 hover:bg-white/25 active:scale-95 transition cursor-pointer"
             >
               <Eye size={14} /> ดูข้อมูล
             </button>
           </div>
 
           {order.address && (
-            <div className="flex gap-2.5 items-start bg-black/25 rounded-[14px] p-3">
+            <div className="flex gap-2 items-start bg-black/25 rounded-xl px-2.5 py-2">
               <MapPin size={22} className="shrink-0 mt-0.5" />
               {isAddressUrl ? (
                 <span className="text-lg font-bold text-blue-200 underline flex items-center">
                   <LinkIcon size={18} className="mr-1" /> ลิงก์แผนที่ลูกค้า
                 </span>
               ) : (
-                <span className="text-lg font-bold leading-relaxed line-clamp-3">{order.address}</span>
+                <span className="text-lg font-bold leading-snug line-clamp-3">{order.address}</span>
               )}
             </div>
           )}
 
           {order.menu && (
-            <div className="bg-black/15 rounded-xl px-3 py-2.5 text-[17px] font-semibold leading-snug whitespace-pre-line">
+            <div className="bg-black/15 rounded-lg px-2.5 py-2 text-[17px] font-semibold leading-snug whitespace-pre-line">
               {order.menu}
             </div>
           )}
@@ -991,27 +1036,27 @@ export default function RiderPage() {
           )}
 
           {order.details && (
-            <div className="bg-amber-400/20 border border-amber-400/40 rounded-xl px-3 py-2.5">
-              <div className="text-xs font-bold text-amber-200 flex items-center gap-1 mb-0.5">
+            <div className="bg-amber-400/20 border border-amber-400/40 rounded-lg px-2.5 py-1.5">
+              <div className="text-xs font-bold text-amber-200 flex items-center gap-1">
                 <AlertTriangle size={12} /> โน้ตจากลูกค้า
               </div>
-              <div className="text-[15px] leading-relaxed line-clamp-3">{order.details}</div>
+              <div className="text-[15px] leading-snug line-clamp-3">{order.details}</div>
             </div>
           )}
 
-          <div className="mt-auto flex items-center justify-between gap-2 bg-black/25 rounded-xl px-3.5 py-2.5">
+          <div className="mt-auto flex items-center justify-between gap-2 bg-black/25 rounded-lg px-3 py-1.5">
             <span className="flex items-center gap-1.5 text-sm font-bold">
               <Clock size={16} />
               {order.start_time ? new Date(order.start_time).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) : "-"}
             </span>
             {isTransfer ? (
-              <span className="text-base font-extrabold px-3 py-1 rounded-[10px] bg-blue-600">โอนแล้ว</span>
+              <span className="text-base font-extrabold px-2.5 py-0.5 rounded-lg bg-blue-600">โอนแล้ว</span>
             ) : (
               order.total_price > 0 && (
                 <span className="flex items-center gap-2">
                   <span className="text-2xl font-extrabold tabular-nums">฿{order.total_price}</span>
                   {order.payment_method && (
-                    <span className="text-[13px] font-bold px-2 py-0.5 rounded-lg bg-white/25">{order.payment_method}</span>
+                    <span className="text-[13px] font-bold px-1.5 py-0.5 rounded-md bg-white/25">{order.payment_method}</span>
                   )}
                 </span>
               )
@@ -1019,31 +1064,31 @@ export default function RiderPage() {
           </div>
         </div>
 
-        <div className="shrink-0 bg-black/20 px-4 pt-2.5 pb-3.5 flex flex-col gap-2.5">
+        <div className="shrink-0 bg-black/20 px-3 py-2.5 flex flex-col gap-2">
           {activeTab === "available" && isTaking ? (
-            <div className="gl-btn-ok w-full h-13 rounded-[14px] bg-emerald-500 text-white text-[17px] font-extrabold flex items-center justify-center gap-2">
+            <div className="gl-btn-ok w-full h-11 rounded-xl bg-emerald-500 text-white text-[17px] font-extrabold flex items-center justify-center gap-2">
               <CheckCircle2 size={22} /> รับแล้ว!
             </div>
           ) : activeTab === "available" ? (
             <button
               disabled={!!takingId}
               onClick={() => handleTakeJob(order)}
-              className="w-full h-13 rounded-[14px] bg-white hover:bg-slate-100 text-slate-900 text-[17px] font-extrabold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer shadow-md"
+              className="w-full h-11 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-[17px] font-extrabold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer shadow-md"
             >
               <Zap size={18} className="fill-blue-600 text-blue-600" /> กดรับงานนี้
             </button>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => calculateRoute(order)}
-                  className="h-13 rounded-[14px] border border-white/30 bg-black/25 hover:bg-black/40 text-base font-bold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                  className="h-10 rounded-xl border border-white/30 bg-black/25 hover:bg-black/40 text-base font-bold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
                 >
                   <Navigation size={20} /> นำทาง
                 </button>
                 <button
                   onClick={() => handleDropJob(order.id)}
-                  className="h-13 rounded-[14px] border border-white/30 bg-white/10 hover:bg-rose-600 hover:border-rose-600 text-base font-bold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                  className="h-10 rounded-xl border border-white/30 bg-white/10 hover:bg-rose-600 hover:border-rose-600 text-base font-bold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
                 >
                   <X size={20} /> คืนงาน
                 </button>
@@ -1051,13 +1096,13 @@ export default function RiderPage() {
               <button
                 onClick={() => handleRiderAction(order)}
                 disabled={!canAction(order)}
-                className={`h-15 rounded-2xl text-lg font-extrabold flex items-center justify-center gap-2.5 transition ${
+                className={`h-12 rounded-xl text-lg font-extrabold flex items-center justify-center gap-2 transition ${
                   canAction(order)
                     ? "bg-white hover:bg-slate-100 text-slate-900 shadow-md active:scale-95 cursor-pointer"
                     : "border border-dashed border-white/40 bg-black/20 text-white/80 cursor-not-allowed"
                 }`}
               >
-                {canAction(order) && <CheckCircle2 size={26} className="text-emerald-600" />}
+                {canAction(order) && <CheckCircle2 size={24} className="text-emerald-600" />}
                 {getActionBtnLabel(order)}
               </button>
             </>
@@ -1179,22 +1224,22 @@ export default function RiderPage() {
     <div className="h-dvh bg-slate-100 text-slate-900 font-sans flex flex-col overflow-hidden">
 
       {/* Header */}
-      <header className="shrink-0 bg-white border-b border-slate-200 px-4 pt-4 pb-3 flex flex-col gap-3 z-30">
-        <div className="flex items-center gap-3">
+      <header className="shrink-0 bg-white border-b border-slate-200 px-3 pt-2 pb-2 flex flex-col gap-2 z-30">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setIsMenuOpen(true)}
             aria-label="เปิดเมนู"
-            className="w-11 h-11 rounded-[14px] bg-slate-100 hover:bg-slate-200 flex items-center justify-center shrink-0 active:scale-90 transition cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center shrink-0 active:scale-90 transition cursor-pointer"
           >
             <Menu size={22} className="text-slate-800" />
           </button>
-          <div className="w-11 h-11 rounded-full bg-blue-700 text-white flex items-center justify-center font-bold text-lg shrink-0">
+          <div className="w-9 h-9 rounded-full bg-blue-700 text-white flex items-center justify-center font-bold text-base shrink-0">
             {riderInitial}
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-[17px] font-bold leading-tight truncate">สวัสดี, {riderName}</div>
-            <div className="text-[13px] font-semibold flex items-center gap-1.5 mt-0.5">
+            <div className="text-[13px] font-semibold flex items-center gap-1.5">
               {myLocation ? (
                 <>
                   <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
@@ -1209,7 +1254,7 @@ export default function RiderPage() {
             type="button"
             onClick={() => setShowRiderMap(true)}
             aria-label="พิกัดเพื่อนไรเดอร์"
-            className="w-11 h-11 rounded-[14px] border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center shrink-0 active:scale-90 transition cursor-pointer"
+            className="w-10 h-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center shrink-0 active:scale-90 transition cursor-pointer"
           >
             <MapIcon size={22} className="text-slate-800" />
           </button>
@@ -1217,7 +1262,7 @@ export default function RiderPage() {
 
         {/* ช่องค้นหาสถานที่ */}
         <div className="relative">
-          <label className="flex items-center gap-2.5 h-12 px-3.5 bg-slate-100 rounded-[14px] text-slate-600 focus-within:ring-2 focus-within:ring-blue-600 focus-within:bg-white transition">
+          <label className="flex items-center gap-2 h-10 px-3 bg-slate-100 rounded-xl text-slate-600 focus-within:ring-2 focus-within:ring-blue-600 focus-within:bg-white transition">
             <Search size={20} className="shrink-0" />
             <span className="sr-only">ค้นหาสถานที่</span>
             <input
@@ -1273,10 +1318,10 @@ export default function RiderPage() {
       </header>
 
       {hasLateRiderOrder && (
-        <div role="alert" className="shrink-0 mx-4 mt-3 bg-rose-800 text-white rounded-2xl px-3.5 py-3 flex items-center gap-3 shadow-lg shadow-rose-800/30 animate-in slide-in-from-top-5 duration-300 z-20">
+        <div role="alert" className="shrink-0 mx-3 mt-2 bg-rose-800 text-white rounded-xl px-3 py-2 flex items-center gap-2.5 shadow-lg shadow-rose-800/30 animate-in slide-in-from-top-5 duration-300 z-20">
           <AlertTriangle size={22} className="shrink-0 animate-wiggle" />
           <div>
-            <div className="text-[15px] font-bold">มีออเดอร์เกินเวลา {lateRiderOrders.length} งาน</div>
+            <div className="text-[15px] font-bold leading-tight">มีออเดอร์เกินเวลา {lateRiderOrders.length} งาน</div>
             <div className="text-[13px] opacity-90">รีบนำส่งลูกค้าก่อนนะครับ</div>
           </div>
         </div>
@@ -1285,32 +1330,20 @@ export default function RiderPage() {
       <div className="flex-1 min-h-0 w-full max-w-5xl mx-auto overflow-hidden flex flex-col relative">
 
         {activeTab === "available" && (
-          <div className="flex-1 min-h-0 flex flex-col w-full pt-4 pb-24 gap-3">
-            <div className="grid grid-cols-2 gap-2.5 px-4 shrink-0">
-              <div className="bg-white rounded-2xl px-3.5 py-3 flex flex-col">
-                <span className="text-[13px] text-slate-600 font-medium">งานในมือ</span>
-                <span className="text-[22px] font-extrabold tabular-nums leading-tight">
-                  {activeOrders.length} <span className="text-[15px] text-slate-600 font-semibold">/ {orderLimit}</span>
-                </span>
-              </div>
-              <div className="bg-white rounded-2xl px-3.5 py-3 flex flex-col">
-                <span className="text-[13px] text-slate-600 font-medium">ส่งแล้ววันนี้</span>
-                <span className="text-[22px] font-extrabold tabular-nums leading-tight">
-                  {shiftCompletedOrders.length} <span className="text-[15px] text-slate-600 font-semibold">งาน</span>
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-baseline justify-between px-4.5 shrink-0">
+          <div className="flex-1 min-h-0 flex flex-col w-full pt-2 pb-19 gap-2">
+            <div className="flex items-center justify-between gap-2 px-3.5 shrink-0">
               <h2 className="text-xl font-extrabold">
                 งานว่าง <span className="text-blue-700">{availableOrders.length}</span>
               </h2>
-              {availableOrders.length > 1 && <span className="text-[13px] text-slate-600">ปัดเพื่อดูงานถัดไป →</span>}
+              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-700">
+                <span className="bg-white rounded-md px-2 py-0.5">ในมือ <b className="tabular-nums">{activeOrders.length}/{orderLimit}</b></span>
+                <span className="bg-white rounded-md px-2 py-0.5">ส่งแล้ว <b className="tabular-nums">{shiftCompletedOrders.length}</b></span>
+              </div>
             </div>
 
             {/* บังคับตอกบัตรก่อนเห็นงานว่าง (แอดมินดูได้เลย) */}
             {!activeAttendance && currentUserRole !== "admin" && currentUserRole !== "superadmin" ? (
-              <div className="mx-4 flex-1 bg-white rounded-3xl flex flex-col items-center justify-center text-center p-8 animate-in zoom-in duration-300">
+              <div className="mx-3 flex-1 bg-white rounded-3xl flex flex-col items-center justify-center text-center p-8 animate-in zoom-in duration-300">
                 <div className="w-20 h-20 bg-rose-50 rounded-full flex items-center justify-center mb-5">
                   <Camera size={36} className="text-rose-600" />
                 </div>
@@ -1326,7 +1359,7 @@ export default function RiderPage() {
                 </button>
               </div>
             ) : availableOrders.length === 0 ? (
-              <div className="mx-4 flex-1 bg-white rounded-3xl flex flex-col items-center justify-center text-center p-6">
+              <div className="mx-3 flex-1 bg-white rounded-3xl flex flex-col items-center justify-center text-center p-6">
                 <div className="mb-3">
                   <CoffeeRider />
                 </div>
@@ -1334,7 +1367,7 @@ export default function RiderPage() {
                 <p className="text-sm text-slate-600">พักจิบกาแฟรอแป๊บนึงนะครับ</p>
               </div>
             ) : (
-              <div className="flex-1 min-h-0 flex gap-3 overflow-x-auto overflow-y-hidden snap-x snap-mandatory hide-scrollbar px-4 pt-1 pb-2 items-stretch">
+              <div className="flex-1 min-h-0 flex gap-2 overflow-x-auto overflow-y-hidden snap-x snap-mandatory hide-scrollbar px-3 pb-1 items-stretch">
                 {availableOrders.map((order, index) => {
                   const branch = branches.find((b) => b.id === order.branch_id);
                   return renderCard(order, index, branch);
@@ -1345,23 +1378,22 @@ export default function RiderPage() {
         )}
 
         {activeTab === "jobs" && (
-          <div className="flex-1 min-h-0 flex flex-col w-full pt-4 pb-24 gap-3 animate-in fade-in duration-500">
-            <div className="flex items-center gap-3 px-4.5 shrink-0">
-              <div className="flex-1">
-                <h2 className="text-xl font-extrabold">งานของฉัน</h2>
-                <p className="text-[13px] text-slate-600 font-medium">ถืออยู่ {activeOrders.length} จากสูงสุด {orderLimit} งาน</p>
-              </div>
+          <div className="flex-1 min-h-0 flex flex-col w-full pt-2 pb-19 gap-2 animate-in fade-in duration-500">
+            <div className="flex items-center gap-2 px-3.5 shrink-0">
+              <h2 className="flex-1 text-xl font-extrabold">
+                งานของฉัน <span className="text-[13px] text-slate-600 font-semibold">ถืออยู่ {activeOrders.length}/{orderLimit}</span>
+              </h2>
               {orderLimit <= 6 && (
                 <div className="flex gap-1" aria-hidden="true">
                   {Array.from({ length: orderLimit }).map((_, i) => (
-                    <span key={i} className={`w-5.5 h-2 rounded-full ${i < activeOrders.length ? "bg-blue-700" : "bg-slate-300"}`} />
+                    <span key={i} className={`w-4 h-1.5 rounded-full ${i < activeOrders.length ? "bg-blue-700" : "bg-slate-300"}`} />
                   ))}
                 </div>
               )}
             </div>
 
             {activeOrders.length === 0 ? (
-              <div className="mx-4 flex-1 bg-white rounded-3xl flex flex-col items-center justify-center text-center p-6">
+              <div className="mx-3 flex-1 bg-white rounded-3xl flex flex-col items-center justify-center text-center p-6">
                 <div className="w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center mb-4">
                   <CheckCircle2 size={36} className="text-emerald-600" />
                 </div>
@@ -1369,7 +1401,7 @@ export default function RiderPage() {
                 <p className="text-sm text-slate-600">ไปที่ &quot;งานว่าง&quot; เพื่อรับงานต่อ</p>
               </div>
             ) : (
-              <div className="flex-1 min-h-0 flex gap-3 overflow-x-auto overflow-y-hidden snap-x snap-mandatory hide-scrollbar px-4 pt-1 pb-2 items-stretch">
+              <div className="flex-1 min-h-0 flex gap-2 overflow-x-auto overflow-y-hidden snap-x snap-mandatory hide-scrollbar px-3 pb-1 items-stretch">
                 {activeOrders.map((order, index) => {
                   const branch = branches.find((b) => b.id === order.branch_id);
                   return renderCard(order, index, branch);
@@ -1380,7 +1412,7 @@ export default function RiderPage() {
         )}
 
         {activeTab === "history" && (
-          <div className="flex-1 overflow-y-auto hide-scrollbar pb-32 pt-4 px-4 w-full mx-auto max-w-2xl animate-in fade-in duration-500 flex flex-col gap-3.5">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain hide-scrollbar pb-24 pt-2 px-3 w-full mx-auto max-w-2xl animate-in fade-in duration-500 space-y-2.5">
             <div>
               <h2 className="text-xl font-extrabold">ประวัติรอบวันนี้</h2>
               <p className="text-[13px] text-slate-600 font-medium">
@@ -1388,7 +1420,7 @@ export default function RiderPage() {
               </p>
             </div>
 
-            <section aria-label="สรุปวันนี้" className="bg-blue-700 text-white rounded-[20px] p-4.5 flex flex-col gap-3.5">
+            <section aria-label="สรุปวันนี้" className="bg-blue-700 text-white rounded-2xl p-3.5 flex flex-col gap-2.5">
               <div className="flex items-baseline gap-2">
                 <span className="text-[44px] font-extrabold leading-none tabular-nums">{shiftCompletedOrders.length}</span>
                 <span className="text-[17px] font-semibold">งานที่ส่งสำเร็จ</span>
@@ -1396,7 +1428,7 @@ export default function RiderPage() {
               {historyByBranch.length > 0 && (
                 <div className="grid grid-cols-2 gap-2.5">
                   {historyByBranch.map((b) => (
-                    <div key={b.id} className="bg-white/15 rounded-xl px-3 py-2.5 flex flex-col">
+                    <div key={b.id} className="bg-white/15 rounded-lg px-2.5 py-1.5 flex flex-col">
                       <span className="text-xs font-semibold truncate">{b.name}</span>
                       <span className="text-xl font-extrabold">{b.count} งาน</span>
                     </div>
@@ -1412,8 +1444,8 @@ export default function RiderPage() {
               </div>
             ) : (
               <>
-                <h3 className="text-[17px] font-extrabold mt-1 px-0.5">รายการล่าสุด</h3>
-                <ul className="bg-white rounded-[20px] overflow-hidden divide-y divide-slate-100">
+                <h3 className="text-[17px] font-extrabold pt-1 px-0.5">รายการล่าสุด</h3>
+                <ul className="bg-white rounded-2xl overflow-hidden divide-y divide-slate-100">
                   {shiftCompletedOrders.map((order, idx) => {
                     const branch = branches.find((b) => b.id === order.branch_id);
                     const isMainBranch = branch?.id === branches[0]?.id;
@@ -1422,7 +1454,7 @@ export default function RiderPage() {
                         <button
                           type="button"
                           onClick={() => { setSelectedViewOrder(order); setShowContactInfo(false); }}
-                          className="w-full min-h-17 px-4 py-3 flex items-center gap-3 text-left hover:bg-slate-50 active:bg-slate-100 transition cursor-pointer"
+                          className="w-full min-h-14 px-3.5 py-2 flex items-center gap-3 text-left hover:bg-slate-50 active:bg-slate-100 transition cursor-pointer"
                         >
                           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isMainBranch ? "bg-red-600" : "bg-blue-900"}`} aria-hidden="true" />
                           <span className="flex-1 min-w-0">
@@ -1449,20 +1481,20 @@ export default function RiderPage() {
       </div>
 
       {/* แถบเมนูล่าง */}
-      <nav aria-label="เมนูหลัก" className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-40 bg-white rounded-[22px] shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1.5 grid grid-cols-3 gap-1">
+      <nav aria-label="เมนูหลัก" className="fixed bottom-2 left-1/2 -translate-x-1/2 w-[calc(100%-16px)] max-w-md z-40 bg-white rounded-2xl shadow-[0_6px_20px_rgba(17,24,39,0.12)] p-1 grid grid-cols-3 gap-1">
         <button
           type="button"
           aria-current={activeTab === "available" ? "page" : undefined}
           onClick={() => {
             setActiveTab("available");
-            if (currentUser?.id) fetchOrdersAndBranches(currentUser.id, currentUserRole);
+            if (currentUser?.id) fetchOrdersAndBranches(currentUser.id);
           }}
-          className={`relative h-14.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${activeTab === "available" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
+          className={`relative h-12 rounded-xl flex flex-col items-center justify-center transition cursor-pointer ${activeTab === "available" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
         >
           <Zap size={22} className={activeTab === "available" ? "fill-blue-700" : ""} />
           <span className={`text-[13px] ${activeTab === "available" ? "font-bold" : "font-semibold"}`}>งานว่าง</span>
           {availableOrders.length > 0 && (
-            <span className="absolute top-1.5 right-[22%] min-w-5 h-5 px-1 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center">
+            <span className="absolute top-0.5 right-[22%] min-w-4.5 h-4.5 px-1 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center">
               {availableOrders.length}
             </span>
           )}
@@ -1472,12 +1504,12 @@ export default function RiderPage() {
           type="button"
           aria-current={activeTab === "jobs" ? "page" : undefined}
           onClick={() => setActiveTab("jobs")}
-          className={`${jobsBump > 0 ? "gl-tab-bump" : ""} relative h-14.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${activeTab === "jobs" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
+          className={`${jobsBump > 0 ? "gl-tab-bump" : ""} relative h-12 rounded-xl flex flex-col items-center justify-center transition cursor-pointer ${activeTab === "jobs" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
         >
           <ClipboardList size={22} />
           <span className={`text-[13px] ${activeTab === "jobs" ? "font-bold" : "font-semibold"}`}>งานของฉัน</span>
           {activeOrders.length > 0 && (
-            <span className={`${jobsBump > 0 ? "gl-badge-bump" : ""} absolute top-1.5 right-[18%] min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center`}>
+            <span className={`${jobsBump > 0 ? "gl-badge-bump" : ""} absolute top-0.5 right-[18%] min-w-4.5 h-4.5 px-1 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center`}>
               {activeOrders.length}
             </span>
           )}
@@ -1486,7 +1518,7 @@ export default function RiderPage() {
           type="button"
           aria-current={activeTab === "history" ? "page" : undefined}
           onClick={() => setActiveTab("history")}
-          className={`relative h-14.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${activeTab === "history" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
+          className={`relative h-12 rounded-xl flex flex-col items-center justify-center transition cursor-pointer ${activeTab === "history" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
         >
           <History size={22} />
           <span className={`text-[13px] ${activeTab === "history" ? "font-bold" : "font-semibold"}`}>ประวัติ</span>
