@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Bike, ChevronLeft, ExternalLink, ListChecks, Loader2, Pencil, Plus, Search, Smartphone, Store, Ticket, Trash2, Users, Utensils,
+  Bike, ChevronLeft, ExternalLink, ListChecks, Loader2, Pencil, Plus, Search, Smartphone, Store, Trash2, Users, Utensils,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { mediaUrl } from "@/lib/media";
@@ -172,7 +172,7 @@ export default function AppAdminPage() {
           )}
         </div>
         <div className="mx-auto flex max-w-6xl gap-1 px-4 sm:px-6">
-          {([["stores", "ร้านและเมนู", Store], ["promos", "โปรโมชัน", Ticket], ["customers", "ลูกค้า", Users]] as const).map(([key, label, Icon]) => (
+          {([["stores", "ร้านและเมนู", Store], ["customers", "ลูกค้า", Users]] as const).map(([key, label, Icon]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
@@ -311,7 +311,7 @@ export default function AppAdminPage() {
                         <div className="min-w-0 flex-1">
                           <p className={`truncate font-black ${m.is_available ? "text-slate-800" : "text-slate-400 line-through"}`}>{m.name}</p>
                           <p className="text-sm font-bold text-slate-500">
-                            {m.price}฿ {!m.is_available && <span className="ml-1 rounded bg-red-100 px-1.5 text-xs text-red-600">หมด</span>}
+                            {m.price}฿ {m.deal_price != null && m.deal_price < m.price && <span className="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-700">ดีล {m.deal_price}฿{m.deal_daily_limit ? ` · วันละ ${m.deal_daily_limit}` : ""}</span>} {!m.is_available && <span className="ml-1 rounded bg-red-100 px-1.5 text-xs text-red-600">หมด</span>}
                             {groupNamesOf(m.id).map((n) => (
                               <span key={n} className="ml-1 rounded bg-violet-50 px-1.5 text-xs text-violet-600">{n}</span>
                             ))}

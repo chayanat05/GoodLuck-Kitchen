@@ -53,4 +53,8 @@ export interface AppStoreMenu {
   image_url: string | null;
   is_available: boolean;
   sort_index: number;
+  /** ดีลล็อคราคา: null = ไม่มีดีล */
+  deal_price: number | null;
+  /** จำกัดจำนวนชิ้นราคาดีลต่อวัน: null = ไม่จำกัด */
+  deal_daily_limit: number | null;
 }

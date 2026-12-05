@@ -27,6 +27,8 @@ export default function MenuFormModal({
     price: menu ? String(menu.price) : "",
     image_url: menu?.image_url ?? null,
     sort_index: String(menu?.sort_index ?? nextSort),
+    deal_price: menu?.deal_price != null ? String(menu.deal_price) : "",
+    deal_daily_limit: menu?.deal_daily_limit != null ? String(menu.deal_daily_limit) : "",
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -37,6 +39,11 @@ export default function MenuFormModal({
     const price = Number(f.price);
     if (!f.name.trim()) return setError("กรุณากรอกชื่อเมนู");
     if (!Number.isInteger(price) || price < 0) return setError("ราคาต้องเป็นจำนวนเต็มบาท");
+    const dealPrice = f.deal_price.trim() === "" ? null : Number(f.deal_price);
+    const dealLimit = f.deal_daily_limit.trim() === "" ? null : Number(f.deal_daily_limit);
+    if (dealPrice !== null && (!Number.isInteger(dealPrice) || dealPrice < 0 || dealPrice >= price))
+      return setError("ราคาดีลต้องเป็นจำนวนเต็ม และต่ำกว่าราคาปกติ");
+    if (dealLimit !== null && (!Number.isInteger(dealLimit) || dealLimit < 1)) return setError("จำนวนดีลต่อวันต้องเป็นจำนวนเต็มตั้งแต่ 1");
 
     const payload = {
       name: f.name.trim(),
@@ -45,6 +52,8 @@ export default function MenuFormModal({
       price,
       image_url: f.image_url,
       sort_index: Math.trunc(Number(f.sort_index) || 0),
+      deal_price: dealPrice,
+      deal_daily_limit: dealPrice === null ? null : dealLimit,
     };
     setSaving(true);
     setError("");
@@ -93,6 +102,21 @@ export default function MenuFormModal({
             <span className={lbl}>คำอธิบาย</span>
             <textarea className={`${input} resize-none`} rows={2} value={f.description} onChange={set("description")} maxLength={200} />
           </label>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3">
+            <p className="text-sm font-black text-amber-800">ดีลล็อคราคา</p>
+            <p className="mb-2 text-xs font-bold text-amber-700/80">ใส่ราคาดีล → เมนูนี้ขึ้นในหน้า &quot;ดีลล็อคราคา&quot; ของแอป · เว้นว่าง = ไม่มีดีล</p>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className={lbl}>ราคาดีล (บาท)</span>
+                <input type="number" min={0} step={1} inputMode="numeric" className={input} value={f.deal_price} onChange={set("deal_price")} placeholder="เช่น 39" />
+              </label>
+              <label className="block">
+                <span className={lbl}>จำกัดต่อวัน (ชิ้น)</span>
+                <input type="number" min={1} step={1} inputMode="numeric" className={input} value={f.deal_daily_limit} onChange={set("deal_daily_limit")} placeholder="ว่าง = ไม่จำกัด" disabled={!f.deal_price.trim()} />
+              </label>
+            </div>
+            <p className="mt-2 text-xs font-bold text-amber-700/80">ขายครบจำนวนแล้ว ชิ้นต่อไปคิดราคาปกติ · เริ่มนับใหม่ทุกเที่ยงคืน</p>
+          </div>
           <label className="block w-32">
             <span className={lbl}>ลำดับ</span>
             <input type="number" className={input} value={f.sort_index} onChange={set("sort_index")} />
