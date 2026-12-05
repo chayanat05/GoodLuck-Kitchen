@@ -31,6 +31,7 @@ export interface Order {
   delivery_fee?: number | null;
   is_deleted?: boolean;
   is_archived?: boolean;
+  has_drink?: boolean | null;
 }
 
 interface OrderProps {

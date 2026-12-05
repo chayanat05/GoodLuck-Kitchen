@@ -32,6 +32,7 @@ import {
   Camera,
   Search,
   Navigation,
+  CupSoda,
 } from "lucide-react";
 import { Order } from "../../components/OrderCard";
 import { User as SupabaseUser, RealtimeChannel } from "@supabase/supabase-js";
@@ -986,6 +987,18 @@ export default function RiderPage() {
             )}
           </div>
 
+          {order.has_drink && order.status !== "ส่งแล้ว/เสร็จ" && (
+            <div className="flex items-center gap-2.5 bg-white text-sky-950 rounded-[14px] px-3 py-2 ring-[3px] ring-sky-300">
+              <span className="w-10 h-10 shrink-0 rounded-xl bg-sky-600 text-white flex items-center justify-center">
+                <CupSoda size={24} />
+              </span>
+              <span className="flex flex-col leading-tight">
+                <span className="text-[19px] font-extrabold">มีน้ำ อย่าลืมหยิบ!</span>
+                <span className="text-[13px] font-semibold text-sky-700">เช็กให้ครบก่อนออกจากร้าน</span>
+              </span>
+            </div>
+          )}
+
           <div className="flex items-center justify-between gap-2">
             <span className={`inline-flex items-center gap-1.5 bg-white ${pill.color} text-[13px] font-bold px-2.5 py-0.5 rounded-full`}>
               <span className={`w-2 h-2 rounded-full ${pill.dot}`} />
@@ -1670,6 +1683,15 @@ export default function RiderPage() {
                   </span>
                 </div>
               </div>
+
+              {selectedViewOrder.has_drink && (
+                <div className="flex items-center gap-2.5 bg-sky-50 text-sky-950 border-2 border-sky-300 rounded-[14px] px-3 py-2.5">
+                  <span className="w-9 h-9 shrink-0 rounded-[10px] bg-sky-600 text-white flex items-center justify-center">
+                    <CupSoda size={20} />
+                  </span>
+                  <span className="text-[17px] font-extrabold">ออเดอร์นี้มีน้ำ อย่าลืมหยิบ!</span>
+                </div>
+              )}
 
               {(currentUserRole === 'admin' || currentUserRole === 'superadmin') && (selectedViewOrder as RiderOrder & { contact_link?: string }).contact_link && (
                 <div className="space-y-2">

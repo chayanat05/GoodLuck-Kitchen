@@ -8,7 +8,9 @@ export interface Order {
   
   menu?: string | null;
   details?: string | null;
-  
+  /** มีเครื่องดื่ม — ขึ้นแถบเตือนบนการ์ดไรเดอร์ */
+  has_drink?: boolean | null;
+
   customer_name?: string | null;
   // This can be the location name from Google Maps or a saved location
   address?: string | null; 

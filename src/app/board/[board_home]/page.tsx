@@ -58,6 +58,8 @@ import { useJsApiLoader } from '@react-google-maps/api';
 import { toast } from 'sonner';
 import Image from 'next/image';
 import Swal from 'sweetalert2';
+import { CupSoda } from "lucide-react";
+import { detectDrink } from "@/lib/drink";
 
 import AttendanceCameraModal from "@/components/AttendanceCameraModal";
 import RiderLiveMapModal from "@/components/RiderLiveMapModal";
@@ -212,6 +214,11 @@ export default function BranchBoardPage({ params }: { params: Promise<{ board_ho
     contact_link: "",
     contact_source: "", 
   });
+
+  // ปุ่ม "มีน้ำ": null = ให้ระบบเดาจากเมนู, true/false = พนักงานกดเลือกเอง
+  const [drinkOverride, setDrinkOverride] = useState<boolean | null>(null);
+  const drinkWord = useMemo(() => detectDrink(formData.menu), [formData.menu]);
+  const hasDrink = drinkOverride ?? !!drinkWord;
 
   const orderLineItems = useMemo(
     () => formData.menu.split("\n").filter((line) => line.trim() !== ""),
@@ -865,6 +872,7 @@ const unlockOrder = (orderId: string) => {
       contact_link: "",
       contact_source: "",
     });
+    setDrinkOverride(null);
     setImageFiles([]);
     setImagePreviews([]);
     setExistingImages([]);
@@ -896,6 +904,9 @@ const unlockOrder = (orderId: string) => {
       contact_link: order.contact_link || "",
       contact_source: order.contact_source || "",
     });
+    // ค่าที่บันทึกไว้ต่างจากที่ระบบเดา = พนักงานเคยกดเลือกเอง → คงค่านั้นไว้
+    const savedDrink = !!order.has_drink;
+    setDrinkOverride(savedDrink === !!detectDrink(order.menu) ? null : savedDrink);
     if (order.image_url) setExistingImages(order.image_url.split(",").filter(Boolean));
     else setExistingImages([]);
     
@@ -972,6 +983,7 @@ const unlockOrder = (orderId: string) => {
       order_number: finalOrderNumber,
       job_type: formData.job_type,
       menu: formData.menu.trim(),
+      has_drink: formData.job_type === "shopee" ? false : hasDrink,
       details: formData.details.trim() || "",
       address: formData.job_type === "shopee" ? null : formData.location_name,
       image_url: currentExisting.join(","),
@@ -2347,6 +2359,34 @@ const unlockOrder = (orderId: string) => {
                     ));
                   })()}
                 </div>
+
+                {formData.job_type !== "shopee" && (
+                  <button
+                    type="button"
+                    aria-pressed={hasDrink}
+                    onClick={() => setDrinkOverride(!hasDrink)}
+                    className={`mt-1 w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 text-left transition-all active:scale-[0.98] cursor-pointer ${
+                      hasDrink ? "bg-sky-500/15 border-sky-400 text-sky-100" : "bg-slate-800/60 border-slate-700 text-slate-300"
+                    }`}
+                  >
+                    <span className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${hasDrink ? "bg-sky-500 text-white" : "bg-slate-700 text-slate-400"}`}>
+                      <CupSoda size={22} />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-base font-black">มีน้ำ: {hasDrink ? "เปิด" : "ปิด"}</span>
+                      <span className={`block text-xs font-bold ${hasDrink ? "text-sky-300" : "text-slate-500"}`}>
+                        {drinkOverride !== null
+                          ? "เลือกเองแล้ว (ไรเดอร์จะเห็นป้ายเตือนถ้าเปิด)"
+                          : drinkWord
+                            ? `ระบบเปิดให้ เพราะเจอคำว่า "${drinkWord}" — กดเพื่อปิดถ้าไม่ใช่`
+                            : "ไม่เจอเครื่องดื่มในเมนู — กดเพื่อเปิดเอง"}
+                      </span>
+                    </span>
+                    <span className={`relative w-11 h-6 shrink-0 rounded-full transition-colors ${hasDrink ? "bg-sky-500" : "bg-slate-600"}`}>
+                      <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ${hasDrink ? "left-5.5" : "left-0.5"}`} />
+                    </span>
+                  </button>
+                )}
 
               </div>
 
