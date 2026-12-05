@@ -25,6 +25,11 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,     // บังคับจำลง LocalStorage
     autoRefreshToken: true,   // ต่ออายุ Token ให้เรื่อยๆ ก่อนจะหมดอายุ
-    detectSessionInUrl: true, 
-  }
+    detectSessionInUrl: true,
+  },
+  // 🌟 3. ส่ง heartbeat ของ Realtime จาก Web Worker — เบราว์เซอร์หน่วงเวลา timer ของแท็บที่อยู่เบื้องหลัง
+  // (จอดับ/สลับแอป) จนเซิร์ฟเวอร์ตัดการเชื่อมต่อ แต่ไม่หน่วง worker → บอร์ดไม่หลุดเงียบๆ
+  realtime: {
+    worker: typeof window !== 'undefined' && typeof Worker !== 'undefined',
+  },
 })

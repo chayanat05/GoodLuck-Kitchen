@@ -159,7 +159,16 @@ export default function BranchBoardPage({ params }: { params: Promise<{ board_ho
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const newOrderAudioRef = useRef<HTMLAudioElement | null>(null);
   const editOrderAudioRef = useRef<HTMLAudioElement | null>(null);
-  
+  // 🔔 สถานะเสียง/การเชื่อมต่อ — ใช้โชว์ป้ายมุมขวาล่าง ให้พนักงานรู้ว่าบอร์ดยังรับออเดอร์อยู่จริง
+  const [audioReady, setAudioReady] = useState(false);
+  const audioReadyRef = useRef(false);
+  const [realtimeOk, setRealtimeOk] = useState(true);
+  const [reconnectKey, setReconnectKey] = useState(0); // เพิ่มค่า = สร้าง channel ใหม่ทั้งชุด
+  const orderChannelStatusRef = useRef<string>("");
+  // id ออเดอร์ → เมนู ของรอบที่แล้ว ใช้เทียบหาออเดอร์ใหม่/แก้เมนู (null = ยังไม่เคยโหลด ไม่ต้องดัง)
+  const knownOrdersRef = useRef<Map<string, string> | null>(null);
+  const fetchSeqRef = useRef(0);
+
 
   // State for Attendance System & Location
   const [activeAttendance, setActiveAttendance] = useState<ActiveAttendance | null>(null);
@@ -314,8 +323,12 @@ const unlockOrder = (orderId: string) => {
       try {
         audioRef.current.currentTime = 0;
         await audioRef.current.play();
+        audioReadyRef.current = true;
+        setAudioReady(true);
       } catch (error) {
         console.warn(`Could not play ${type} order sound automatically:`, error);
+        audioReadyRef.current = false;
+        setAudioReady(false);
         // If playback fails, it's likely due to browser policy.
         // A gentle nudge to the user can help them enable audio.
         toast.info("คลิกที่หน้าจอเพื่อเปิดใช้งานเสียงแจ้งเตือน", { duration: 5000 });
@@ -371,6 +384,7 @@ const unlockOrder = (orderId: string) => {
 
   const fetchOrdersAndLocations = useCallback(async () => {
     if (!currentBranchId) return;
+    const seq = ++fetchSeqRef.current;
 
     const { data: orderData, error: orderError } = await supabase
       .from("orders")
@@ -380,16 +394,36 @@ const unlockOrder = (orderId: string) => {
       .order("sort_index", { ascending: true })
       .order("created_at", { ascending: false });
 
+    // มีการโหลดรอบใหม่กว่าเริ่มไปแล้ว → ทิ้งผลรอบนี้ กันข้อมูลเก่าทับข้อมูลใหม่ (และกันเสียงดังซ้ำ)
+    if (seq !== fetchSeqRef.current) return;
+
     if (orderError) console.error("Error fetching orders:", orderError);
     if (orderData) {
       const activeOrders = orderData.filter((order) => order.is_deleted !== true);
-      console.log(
-    "SET ORDERS FROM FETCH",
-    activeOrders.map(o => ({
-      order: o.order_number,
-      status: o.status
-    }))
-  );
+
+      // 🔔 เทียบกับรอบก่อน: ออเดอร์ที่ไม่เคยเห็น = ใหม่, เมนูเปลี่ยน = แก้ไข
+      // เสียงมาจากตรงนี้ที่เดียว ไม่ว่าจะมาจาก Realtime หรือรอบเช็คสำรอง → เน็ตหลุดช่วงไหนก็ไม่พลาด
+      const known = knownOrdersRef.current;
+      const nextKnown = new Map<string, string>();
+      const newOrders: Order[] = [];
+      const editedOrders: Order[] = [];
+      for (const o of activeOrders as Order[]) {
+        const menu = o.menu ?? "";
+        nextKnown.set(o.id, menu);
+        if (!known) continue;
+        if (!known.has(o.id)) newOrders.push(o);
+        else if (known.get(o.id) !== menu) editedOrders.push(o);
+      }
+      knownOrdersRef.current = nextKnown;
+
+      if (newOrders.length > 0) {
+        playSound("new");
+        newOrders.forEach((o) => showToast(`🔔 มีออเดอร์ใหม่เข้า! ออเดอร์ที่ ${o.order_number}`));
+      } else if (editedOrders.length > 0) {
+        playSound("edit");
+      }
+      editedOrders.forEach((o) => showToast(`✏️ ออเดอร์ #${o.order_number} มีการแก้ไขเมนู! 📝`));
+
       setOrders(activeOrders as Order[]);
 
       const halfPriceOrders = activeOrders.filter(
@@ -418,7 +452,7 @@ const unlockOrder = (orderId: string) => {
     if (menuData) setAllBranchMenus(menuData as BranchMenu[]);
     if (sourceData) setContactSources(sourceData as ContactSource[]);
 
-  }, [currentBranchId]);
+  }, [currentBranchId, playSound, showToast]);
 
   // ---------------------------------------------------------------------------
   // 3. EFFECTS
@@ -481,28 +515,32 @@ const unlockOrder = (orderId: string) => {
     // This function attempts to "unlock" the audio context by playing and pausing
     // the audio on the first user interaction. This is a common workaround for
     // browser autoplay policies that block sound until a user gesture.
+    // ลองเล่นแบบเสียง 0 แล้วหยุดทันที → ถ้าเบราว์เซอร์ยอม แปลว่าเสียงแจ้งเตือนพร้อม
+    // listener ไม่ถอดออก: ถ้าเบราว์เซอร์รีโหลด/ล็อกเสียงอีกรอบ แตะจอครั้งถัดไปก็ปลดล็อกใหม่ได้
     const unlockAudio = () => {
-        const playAndPause = (audioElement: HTMLAudioElement | null) => {
-            if (audioElement && audioElement.paused) {
-                const playPromise = audioElement.play();
-                if (playPromise !== undefined) {
-                    playPromise.then(() => {
-                        audioElement.pause();
-                        audioElement.currentTime = 0;
-                    }).catch(() => {
-                        // Autoplay was prevented, no need to log an error.
-                    });
-                }
+        if (audioReadyRef.current) return;
+        const playAndPause = async (audioElement: HTMLAudioElement | null) => {
+            if (!audioElement || !audioElement.paused) return;
+            audioElement.volume = 0;
+            try {
+                await audioElement.play();
+                audioElement.pause();
+                audioElement.currentTime = 0;
+            } finally {
+                audioElement.volume = 1;
             }
         };
-        playAndPause(newOrderAudioRef.current);
-        playAndPause(editOrderAudioRef.current);
-      
-        // Remove the listeners after the first interaction
-        document.body.removeEventListener('click', unlockAudio);
-        document.body.removeEventListener('touchstart', unlockAudio);
-        document.body.removeEventListener('keydown', unlockAudio);
+        Promise.all([playAndPause(newOrderAudioRef.current), playAndPause(editOrderAudioRef.current)])
+          .then(() => {
+            audioReadyRef.current = true;
+            setAudioReady(true);
+          })
+          .catch(() => {
+            // เบราว์เซอร์ยังไม่ยอมให้เล่นเสียง (ยังไม่ได้แตะจอ) — รอแตะครั้งถัดไป
+          });
     };
+
+    unlockAudio(); // บางเครื่อง (เช่นติดตั้งเป็นแอป/เปิดบ่อย) อนุญาตเสียงได้เลยโดยไม่ต้องแตะ
 
     document.body.addEventListener('click', unlockAudio);
     document.body.addEventListener('touchstart', unlockAudio);
@@ -604,6 +642,8 @@ const unlockOrder = (orderId: string) => {
 
     checkAuthAndInit();
 
+    let channelActive = true;
+    orderChannelStatusRef.current = "";
     const orderChannel = supabase
       .channel(`orders-${currentBranchId}`)
       .on(
@@ -614,25 +654,24 @@ const unlockOrder = (orderId: string) => {
           table: "orders",
           filter: `branch_id=eq.${currentBranchId}`,
         },
-        (payload) => {
-          console.log("[REALTIME] Change received!", payload);
-
-          if (payload.eventType === "INSERT") {
-            playSound("new");
-            showToast(`🔔 มีออเดอร์ใหม่เข้า! ออเดอร์ที่ ${payload.new.order_number}`);
-          } else if (payload.eventType === "UPDATE") {
-            // 🌟 เช็คว่า "เมนู" ถูกแก้ไขหรือไม่ ถ้าใช่ให้ส่งเสียงเตือนเลย!
-            if (payload.old.menu !== payload.new.menu) {
-              playSound("edit");
-              showToast(`✏️ ออเดอร์ #${payload.new.order_number} มีการแก้ไขเมนู! 📝`);
-            }
-          }
-
-          // Refetch all orders to ensure the UI is in sync.
+        () => {
+          // ดึงออเดอร์ใหม่ทั้งชุด — เสียง/แจ้งเตือน (ใหม่ / แก้เมนู) คำนวณใน fetchOrdersAndLocations
           fetchOrdersAndLocations();
         }
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        if (!channelActive) return; // callback ของ channel เก่าที่ถูกถอดไปแล้ว
+        orderChannelStatusRef.current = status;
+        if (status === "SUBSCRIBED") {
+          setRealtimeOk(true);
+          // เพิ่งต่อติด (ครั้งแรก/หลังหลุด) → ดึงของที่อาจพลาดไประหว่างหลุด
+          fetchOrdersAndLocations();
+          fetchAllBranchesTodaysOrders();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("[board] orders channel", status, err?.message);
+          setRealtimeOk(false);
+        }
+      });
 
     const syncChannel = supabase
       .channel("public:sync_menus_sources")
@@ -655,11 +694,66 @@ const unlockOrder = (orderId: string) => {
       .subscribe();
 
     return () => {
+      channelActive = false;
       supabase.removeChannel(orderChannel);
       supabase.removeChannel(syncChannel);
       supabase.removeChannel(globalOrderChannel); // 🌟 อย่าลืมเคลียร์ Channel เมื่อปิดหน้าเว็บ
     };
-  }, [fetchOrdersAndLocations, showToast, currentBranchId, playSound, fetchAllBranchesTodaysOrders]);
+  }, [fetchOrdersAndLocations, currentBranchId, fetchAllBranchesTodaysOrders, reconnectKey]);
+
+  // เปลี่ยนสาขา → ล้างรายการออเดอร์ที่จำไว้ (รอบแรกของสาขาใหม่จะไม่ดัง)
+  useEffect(() => {
+    knownOrdersRef.current = null;
+  }, [currentBranchId]);
+
+  // 🛟 ตัวเฝ้าระวัง: บอร์ดเปิดทิ้งไว้ทั้งวัน การเชื่อมต่อสดอาจหลุดเงียบๆ (จอดับ, เน็ตสะดุด, token หมดอายุ)
+  // - กลับมาที่หน้าจอ / เน็ตกลับมา → ต่ออายุ token + ดึงออเดอร์ล่าสุดทันที
+  // - เช็คทุก 1 นาทีเป็นตัวสำรอง ออเดอร์ที่ Realtime ส่งไม่ถึงก็ยังดังภายใน 1 นาที
+  // - channel ไม่กลับมาต่อติดเกิน ~2 นาที → สร้าง channel ใหม่ทั้งชุด
+  useEffect(() => {
+    if (!currentBranchId) return;
+    let lastResync = 0;
+    let badChecks = 0;
+
+    const resync = async () => {
+      const now = Date.now();
+      if (now - lastResync < 5000) return; // กันยิงซ้ำ (visible + online มาพร้อมกัน)
+      lastResync = now;
+      // getSession จะต่ออายุ token ให้ถ้าหมดอายุ แล้ว Realtime รับ token ใหม่อัตโนมัติ
+      await supabase.auth.getSession();
+      fetchOrdersAndLocations();
+      fetchAllBranchesTodaysOrders();
+    };
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void resync();
+    };
+    const onOnline = () => void resync();
+    const onOffline = () => setRealtimeOk(false);
+
+    const timer = setInterval(() => {
+      void resync();
+      if (orderChannelStatusRef.current === "SUBSCRIBED") {
+        badChecks = 0;
+      } else if (++badChecks >= 2) {
+        badChecks = 0;
+        console.warn("[board] orders channel stuck at", orderChannelStatusRef.current, "→ rebuilding");
+        setReconnectKey((k) => k + 1);
+      }
+    }, 60_000);
+
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("pageshow", onOnline);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("pageshow", onOnline);
+    };
+  }, [currentBranchId, fetchOrdersAndLocations, fetchAllBranchesTodaysOrders]);
 
   useEffect(() => {
     if (imageGallery && galleryRef.current) {
@@ -3077,18 +3171,44 @@ const unlockOrder = (orderId: string) => {
         </div>
       )}
 
-      <div className="fixed bottom-6 right-6 pointer-events-none z-40">
-        <div className="bg-white/90 backdrop-blur-xl p-2.5 rounded-full shadow-xl border border-slate-100 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-5 duration-500">
-          <div
-            className="bg-blue-600 p-2.5 rounded-full text-white shadow-lg shadow-blue-500/40"
-            style={{ animation: "pulse 2s ease-in-out infinite" }}
+      {/* ป้ายสถานะ: แดง = การเชื่อมต่อขาด, ส้ม = เสียงยังถูกล็อก (ต้องแตะจอ), ฟ้า = พร้อม */}
+      <div className={`fixed bottom-6 right-6 z-40 ${realtimeOk && audioReady ? "pointer-events-none" : ""}`}>
+        {!realtimeOk ? (
+          <button
+            onClick={() => window.location.reload()}
+            className="bg-rose-600 text-white p-2.5 rounded-full shadow-xl shadow-rose-500/40 flex items-center gap-3 cursor-pointer active:scale-95 transition-all"
           >
-            <Volume2 size={18} />
+            <div className="bg-white/20 p-2.5 rounded-full" style={{ animation: "pulse 1s ease-in-out infinite" }}>
+              <RefreshCw size={18} className="animate-spin" />
+            </div>
+            <span className="text-xs font-black pr-3 tracking-widest">
+              การเชื่อมต่อขาด กำลังต่อใหม่… (แตะเพื่อรีเฟรช)
+            </span>
+          </button>
+        ) : !audioReady ? (
+          <button
+            className="bg-amber-500 text-white p-2.5 rounded-full shadow-xl shadow-amber-500/40 flex items-center gap-3 cursor-pointer active:scale-95 transition-all"
+          >
+            <div className="bg-white/20 p-2.5 rounded-full" style={{ animation: "pulse 1s ease-in-out infinite" }}>
+              <Volume2 size={18} />
+            </div>
+            <span className="text-xs font-black pr-3 tracking-widest">
+              แตะหน้าจอเพื่อเปิดเสียงแจ้งเตือน
+            </span>
+          </button>
+        ) : (
+          <div className="bg-white/90 backdrop-blur-xl p-2.5 rounded-full shadow-xl border border-slate-100 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-5 duration-500">
+            <div
+              className="bg-blue-600 p-2.5 rounded-full text-white shadow-lg shadow-blue-500/40"
+              style={{ animation: "pulse 2s ease-in-out infinite" }}
+            >
+              <Volume2 size={18} />
+            </div>
+            <span className="text-xs font-black text-slate-500 pr-3 tracking-widest uppercase">
+              เสียงแจ้งเตือนเปิดแล้ว
+            </span>
           </div>
-          <span className="text-xs font-black text-slate-500 pr-3 tracking-widest uppercase">
-            เสียงแจ้งเตือนเปิดแล้ว
-          </span>
-        </div>
+        )}
       </div>
 
       <style jsx global>{`
