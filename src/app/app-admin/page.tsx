@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Bike, ChevronLeft, ExternalLink, Loader2, Pencil, Plus, Search, Smartphone, Store, Trash2, Users, Utensils,
+  Bike, ChevronLeft, ExternalLink, ListChecks, Loader2, Pencil, Plus, Search, Smartphone, Store, Ticket, Trash2, Users, Utensils,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { mediaUrl } from "@/lib/media";
@@ -10,8 +10,10 @@ import { setMenuAvailable, setStoreOpen } from "@/lib/appToggles";
 import Switch from "@/components/appAdmin/Switch";
 import StoreFormModal from "@/components/appAdmin/StoreFormModal";
 import CustomersPanel from "@/components/appAdmin/CustomersPanel";
+import PromotionsPanel from "@/components/appAdmin/PromotionsPanel";
 import MenuFormModal from "@/components/appAdmin/MenuFormModal";
-import type { AppStore, AppStoreMenu } from "@/types/appStore";
+import OptionGroupModal from "@/components/appAdmin/OptionGroupModal";
+import type { AppMenuGroupLink, AppMenuOptionGroup, AppStore, AppStoreMenu } from "@/types/appStore";
 
 type Branch = { id: string; name: string };
 const CUSTOMER_APP_URL = process.env.NEXT_PUBLIC_DELIVERY_APP_URL || "";
@@ -27,7 +29,20 @@ export default function AppAdminPage() {
   const [storeModal, setStoreModal] = useState<{ store: AppStore | null } | null>(null);
   const [menuModal, setMenuModal] = useState<{ menu: AppStoreMenu | null } | null>(null);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
-  const [tab, setTab] = useState<"stores" | "customers">("stores");
+  const [tab, setTab] = useState<"stores" | "promos" | "customers">("stores");
+  const [optGroups, setOptGroups] = useState<AppMenuOptionGroup[]>([]);
+  const [optLinks, setOptLinks] = useState<AppMenuGroupLink[]>([]);
+  const [groupModal, setGroupModal] = useState<{ group: AppMenuOptionGroup | null } | null>(null);
+
+  // ตัวเลือกเมนู (ถ้ายังไม่ได้รัน migration เฟส 2 จะได้รายการว่าง)
+  const loadOptions = useCallback(async () => {
+    const [g, l] = await Promise.all([
+      supabase.from("menu_option_groups").select("*, menu_options(*)").order("sort_index").order("created_at"),
+      supabase.from("store_menu_option_groups").select("menu_id, group_id, sort_index"),
+    ]);
+    setOptGroups((g.data as AppMenuOptionGroup[]) ?? []);
+    setOptLinks(l.data ?? []);
+  }, []);
 
   const notify = useCallback((msg: string, ok = true) => {
     setToast({ msg, ok });
@@ -46,6 +61,7 @@ export default function AppAdminPage() {
         supabase.from("branches").select("id, name").order("created_at"),
         supabase.from("stores").select("*").order("sort_index").order("name"),
         supabase.from("store_menus").select("*").order("sort_index").order("name"),
+        loadOptions(),
       ]);
       setBranches(b.data ?? []);
       setStores(s.data ?? []);
@@ -53,7 +69,7 @@ export default function AppAdminPage() {
       setSelectedId(s.data?.[0]?.id ?? null);
       setReady(true);
     })();
-  }, [router]);
+  }, [router, loadOptions]);
 
   // ---------- Realtime: แม่ครัวกดปิดร้าน/เมนูหมดจากบอร์ด → หน้านี้อัปเดตตาม ----------
   useEffect(() => {
@@ -111,6 +127,18 @@ export default function AppAdminPage() {
     notify("ลบร้านแล้ว");
   };
 
+  const storeGroups = useMemo(() => optGroups.filter((g) => g.store_id === selectedId), [optGroups, selectedId]);
+  const groupNamesOf = (menuId: string) =>
+    optLinks.filter((l) => l.menu_id === menuId).map((l) => optGroups.find((g) => g.id === l.group_id)?.name).filter(Boolean);
+
+  const deleteGroup = async (g: AppMenuOptionGroup) => {
+    if (!confirm(`ลบกลุ่มตัวเลือก "${g.name}"?\nเมนูที่ใช้กลุ่มนี้จะไม่มีตัวเลือกนี้อีก (ออเดอร์เก่ายังอยู่ครบ)`)) return;
+    const { error } = await supabase.from("menu_option_groups").delete().eq("id", g.id);
+    if (error) return notify(error.message, false);
+    await loadOptions();
+    notify("ลบกลุ่มตัวเลือกแล้ว");
+  };
+
   const deleteMenu = async (m: AppStoreMenu) => {
     if (!confirm(`ลบเมนู "${m.name}"?\nถ้าแค่ของหมดวันนี้ ให้ปิดสวิตช์แทน`)) return;
     const { error } = await supabase.from("store_menus").delete().eq("id", m.id);
@@ -144,7 +172,7 @@ export default function AppAdminPage() {
           )}
         </div>
         <div className="mx-auto flex max-w-6xl gap-1 px-4 sm:px-6">
-          {([["stores", "ร้านและเมนู", Store], ["customers", "ลูกค้า", Users]] as const).map(([key, label, Icon]) => (
+          {([["stores", "ร้านและเมนู", Store], ["promos", "โปรโมชัน", Ticket], ["customers", "ลูกค้า", Users]] as const).map(([key, label, Icon]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
@@ -159,6 +187,10 @@ export default function AppAdminPage() {
       {tab === "customers" ? (
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
           <CustomersPanel storeNames={Object.fromEntries(stores.map((s) => [s.id, s.name]))} />
+        </div>
+      ) : tab === "promos" ? (
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+          <PromotionsPanel stores={stores.map((s) => ({ id: s.id, name: s.name }))} notify={notify} />
         </div>
       ) : (
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
@@ -280,6 +312,9 @@ export default function AppAdminPage() {
                           <p className={`truncate font-black ${m.is_available ? "text-slate-800" : "text-slate-400 line-through"}`}>{m.name}</p>
                           <p className="text-sm font-bold text-slate-500">
                             {m.price}฿ {!m.is_available && <span className="ml-1 rounded bg-red-100 px-1.5 text-xs text-red-600">หมด</span>}
+                            {groupNamesOf(m.id).map((n) => (
+                              <span key={n} className="ml-1 rounded bg-violet-50 px-1.5 text-xs text-violet-600">{n}</span>
+                            ))}
                           </p>
                         </div>
                         <Switch checked={m.is_available} onChange={(v) => toggleMenu(m, v)} label={`มีขาย ${m.name}`} />
@@ -291,9 +326,68 @@ export default function AppAdminPage() {
                 </section>
               ))}
             </div>
+
+            {/* ---------- ตัวเลือกเมนู (ระดับเผ็ด / เพิ่มไข่ ฯลฯ) ---------- */}
+            <div className="border-t border-slate-100 p-5">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="flex items-center gap-1.5 font-black text-slate-800"><ListChecks size={18} className="text-violet-500" /> ตัวเลือกเมนู</h3>
+                  <p className="text-xs font-bold text-slate-400">เช่น ระดับความเผ็ด, เพิ่มไข่ดาว +10 — ตั้งครั้งเดียวใช้ได้หลายเมนู</p>
+                </div>
+                <button onClick={() => setGroupModal({ group: null })} className="flex shrink-0 items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-black text-white shadow-lg shadow-violet-100 hover:bg-violet-700">
+                  <Plus size={18} /> เพิ่มกลุ่ม
+                </button>
+              </div>
+              {storeGroups.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-slate-200 py-6 text-center text-sm font-bold text-slate-400">ยังไม่มีตัวเลือกเมนู</p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {storeGroups.map((g) => {
+                    const used = optLinks.filter((l) => l.group_id === g.id).length;
+                    return (
+                      <div key={g.id} className="rounded-2xl border border-slate-100 p-4">
+                        <div className="flex items-start gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-black text-slate-800">{g.name}</p>
+                            <p className="text-xs font-bold text-slate-400">
+                              {g.min_select > 0 ? "บังคับเลือก" : "ไม่บังคับ"} · สูงสุด {g.max_select} · ใช้กับ {used} เมนู
+                            </p>
+                          </div>
+                          <button onClick={() => setGroupModal({ group: g })} aria-label="แก้ไขกลุ่ม" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-blue-600"><Pencil size={16} /></button>
+                          <button onClick={() => deleteGroup(g)} aria-label="ลบกลุ่ม" className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-500"><Trash2 size={16} /></button>
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {[...g.menu_options].sort((a, b) => a.sort_index - b.sort_index).map((o) => (
+                            <span key={o.id} className={`rounded-lg px-2 py-1 text-xs font-bold ${o.is_available ? "bg-slate-100 text-slate-600" : "bg-red-50 text-red-400 line-through"}`}>
+                              {o.name}{o.price > 0 && ` +${o.price}`}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
+      )}
+
+      {groupModal && store && (
+        <OptionGroupModal
+          storeId={store.id}
+          group={groupModal.group}
+          menus={storeMenus}
+          links={optLinks}
+          nextSort={storeGroups.length + 1}
+          onClose={() => setGroupModal(null)}
+          onSaved={async () => {
+            setGroupModal(null);
+            await loadOptions();
+            notify("บันทึกตัวเลือกแล้ว");
+          }}
+        />
       )}
 
       {storeModal && (

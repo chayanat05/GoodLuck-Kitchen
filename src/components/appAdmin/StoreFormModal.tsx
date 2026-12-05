@@ -35,6 +35,8 @@ export default function StoreFormModal({
     delivery_free_km: String(store?.delivery_free_km ?? 2),
     max_delivery_km: String(store?.max_delivery_km ?? 7),
     min_order_amount: String(store?.min_order_amount ?? 0),
+    promptpay_id: store?.promptpay_id ?? "",
+    promptpay_name: store?.promptpay_name ?? "",
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -48,6 +50,9 @@ export default function StoreFormModal({
     if (!SLUG_RE.test(slug)) return setError("ลิงก์ร้านใช้ได้เฉพาะ a-z, 0-9 และ - เช่น khaomankai-jaetim");
     if (!f.branch_id) return setError("กรุณาเลือกครัว/สาขา");
     if (Number(f.max_delivery_km) <= 0) return setError("ระยะส่งไกลสุดต้องมากกว่า 0");
+    const promptpay = f.promptpay_id.replace(/\D/g, "");
+    if (promptpay && ![10, 13, 15].includes(promptpay.length))
+      return setError("เลขพร้อมเพย์ต้องเป็นเบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน/ผู้เสียภาษี 13 หลัก");
 
     const payload = {
       name: f.name.trim(),
@@ -62,6 +67,8 @@ export default function StoreFormModal({
       delivery_free_km: Math.max(0, Number(f.delivery_free_km) || 0),
       max_delivery_km: Number(f.max_delivery_km),
       min_order_amount: Math.max(0, Math.trunc(Number(f.min_order_amount) || 0)),
+      promptpay_id: promptpay || null,
+      promptpay_name: f.promptpay_name.trim() || null,
     };
 
     setSaving(true);
@@ -132,7 +139,22 @@ export default function StoreFormModal({
               <label><span className={lbl}>ลำดับการแสดง</span><input type="number" className={input} value={f.sort_index} onChange={set("sort_index")} /></label>
             </div>
           </fieldset>
-          {!store && <p className="text-xs text-slate-500">ร้านใหม่จะเริ่มแบบ “ปิดอยู่” — เพิ่มเมนูให้เรียบร้อยแล้วค่อยเปิดร้าน</p>}
+
+          <fieldset className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4">
+            <legend className="px-1 text-sm font-black text-slate-700">รับเงินโอน (PromptPay)</legend>
+            <p className="mb-3 text-xs text-slate-500">ลูกค้าที่เลือกจ่ายแบบโอน จะเห็น QR พร้อมยอดเงินให้สแกนจ่าย แล้วแนบสลิปในแอป — ว่างไว้ = ไม่โชว์ QR</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label>
+                <span className={lbl}>เลขพร้อมเพย์ (เบอร์มือถือ / เลขบัตร)</span>
+                <input className={`${input} font-mono`} inputMode="numeric" maxLength={17} value={f.promptpay_id} onChange={set("promptpay_id")} placeholder="0812345678" />
+              </label>
+              <label>
+                <span className={lbl}>ชื่อบัญชี (ให้ลูกค้าเช็กก่อนโอน)</span>
+                <input className={input} maxLength={80} value={f.promptpay_name} onChange={set("promptpay_name")} placeholder="นาย ใจดี มีโชค" />
+              </label>
+            </div>
+          </fieldset>
+          {!store &&<p className="text-xs text-slate-500">ร้านใหม่จะเริ่มแบบ “ปิดอยู่” — เพิ่มเมนูให้เรียบร้อยแล้วค่อยเปิดร้าน</p>}
         </div>
 
         <div className="border-t border-slate-100 px-6 py-4">
