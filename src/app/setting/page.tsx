@@ -70,6 +70,8 @@ const TimeInput24 = ({ value, onChange, className = '' }: TimeInput24Props) => {
 export default function SettingPage() {
   const router = useRouter();
   const [, setCurrentUser] = useState<SupabaseUser | null>(null);
+  // ตั้งค่าค่าน้ำมันเห็น/แก้ได้เฉพาะ superadmin (DB บล็อกซ้ำด้วย trigger protect_gas_tiers)
+  const [isSuperadmin, setIsSuperadmin] = useState(false);
   const [loading, setLoading] = useState(true);
   
   const [activeView, setActiveView] = useState<SettingView>('menu');
@@ -132,7 +134,10 @@ export default function SettingPage() {
       const { data: profile } = await supabase.from('profiles').select('role').eq('id', session.user.id).single();
       if (profile?.role !== 'admin' && profile?.role !== 'superadmin') { window.location.href = '/rider'; return; }
       
-      if(isMounted) setCurrentUser(session.user);
+      if(isMounted) {
+        setCurrentUser(session.user);
+        setIsSuperadmin(profile?.role === 'superadmin');
+      }
 
       const { data: branchData } = await supabase.from('branches').select('id, name').order('created_at', { ascending: true });
       if (branchData && isMounted) {
@@ -144,9 +149,11 @@ export default function SettingPage() {
 
       const { data: settings } = await supabase.from('store_settings').select('rider_order_limit, shift1_start, shift1_end, shift2_start, shift2_end, business_day_start').eq('id', 1).single();
       // แยก query: ถ้ายังไม่ได้รัน migration คอลัมน์ gas_tiers จะไม่มี แต่ค่าอื่นต้องโหลดได้ปกติ
+      if (profile?.role === 'superadmin') {
       const { data: gasData } = await supabase.from('store_settings').select('gas_tiers').eq('id', 1).single();
       const loadedGas = normalizeGasTiers(gasData?.gas_tiers);
       if (loadedGas && isMounted) setGasRows(toGasRows(loadedGas));
+      }
       if (settings && isMounted) {
         if (settings.rider_order_limit !== undefined) setRiderOrderLimit(settings.rider_order_limit);
         
@@ -476,6 +483,7 @@ export default function SettingPage() {
                 <ChevronRight size={24} className="text-slate-300 group-hover:text-emerald-500 transition-colors group-hover:translate-x-1" />
               </button>
 
+              {isSuperadmin && (
               <button
                 onClick={() => setActiveView('gas')}
                 className="w-full flex items-center justify-between p-5 bg-white border border-slate-100 hover:border-amber-200 hover:bg-amber-50/50 hover:shadow-md rounded-2xl transition-all cursor-pointer group"
@@ -491,6 +499,7 @@ export default function SettingPage() {
                 </div>
                 <ChevronRight size={24} className="text-slate-300 group-hover:text-amber-500 transition-colors group-hover:translate-x-1" />
               </button>
+              )}
 
               {/* การอนุมัติ/ปิดใช้งาน และการเห็นสาขา ย้ายไปอยู่หน้าจัดการพนักงานที่เดียว */}
               <button
@@ -607,7 +616,7 @@ export default function SettingPage() {
             </div>
           )}
 
-          {activeView === 'gas' && (
+          {activeView === 'gas' && isSuperadmin && (
             <div className="animate-in fade-in slide-in-from-right-4 duration-300 space-y-6 py-4">
               <div className="bg-amber-50/50 rounded-4xl p-6 md:p-8 border border-amber-100 relative overflow-hidden">
                 <div className="flex items-center gap-4 mb-6">
