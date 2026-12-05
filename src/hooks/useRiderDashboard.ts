@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useBusinessDayStart } from "@/hooks/useBusinessDayStart";
+import { currentGasTiers, useGasTiers } from "@/hooks/useGasTiers";
 import { bizDateOf, parseBizStart, toDateInput, payKind, type BizTime } from "@/lib/dashboard/stats";
 import {
   DONE,
@@ -12,6 +13,7 @@ import {
   nextGasTier,
   recordPay,
   type AttendanceRecord,
+  type GasTier,
   type PayProfile,
   type RecordPay,
 } from "@/lib/riderPay";
@@ -108,10 +110,11 @@ function payFor(
   profile: PayProfile,
   biz: BizTime,
   now: number,
+  gasTiers: readonly GasTier[],
 ) {
   return records.map((r) => {
     const { s, e } = recordDay(r.check_in, biz);
-    return { record: r, pay: recordPay(r, profile, countDayOrders(orders, s, e), now, extra.has(r.id)) };
+    return { record: r, pay: recordPay(r, profile, countDayOrders(orders, s, e), now, extra.has(r.id), gasTiers) };
   });
 }
 
@@ -133,6 +136,7 @@ export function useRiderDashboard({ businessDayStart, refreshKey }: { businessDa
   // เวลาตัดรอบจากหน้าตั้งค่าแอดมิน (ค่าเดียวกับ /payroll) อัปเดตเองเมื่อแอดมินเปลี่ยน
   const bizText = useBusinessDayStart(businessDayStart);
   const biz = useMemo(() => parseBizStart(bizText), [bizText]);
+  const gasTiers = useGasTiers();
 
   const [range, setRange] = useState<RiderRange>("today");
   const [date, setDate] = useState(() => toDateInput(bizDateOf(new Date(), biz)));
@@ -312,7 +316,7 @@ export function useRiderDashboard({ businessDayStart, refreshKey }: { businessDa
 
   const cycle = useMemo(() => {
     if (!cycleRaw || !profile) return null;
-    const days = payFor(cycleRaw.records, cycleRaw.orders, cycleRaw.extra, profile, biz, now);
+    const days = payFor(cycleRaw.records, cycleRaw.orders, cycleRaw.extra, profile, biz, now, gasTiers);
     const workDays = new Set(cycleRaw.records.map((r) => toDateInput(bizDateOf(new Date(r.check_in), biz)))).size;
     return {
       ...cycleBounds,
@@ -328,14 +332,14 @@ export function useRiderDashboard({ businessDayStart, refreshKey }: { businessDa
       monthly: cycleRaw.monthly,
       defaultSavings: profile.default_savings ?? 50,
     };
-  }, [cycleRaw, profile, biz, now, cycleBounds, cycleOffset]);
+  }, [cycleRaw, profile, biz, now, cycleBounds, cycleOffset, gasTiers]);
 
   const summary = useMemo(() => {
     if (!raw || !profile) return null;
     // ออเดอร์ในช่วง = ออเดอร์ที่ "เข้า" ในช่วงนี้ (กติกาเดียวกับ /payroll)
     const orders = raw.orders;
 
-    const shifts = payFor(raw.records, raw.orders, raw.extra, profile, biz, now);
+    const shifts = payFor(raw.records, raw.orders, raw.extra, profile, biz, now, gasTiers);
     const sum = (k: keyof RecordPay) => shifts.reduce((a, x) => a + (x.pay[k] as number), 0);
     const working = shifts.find((x) => x.pay.isWorking) ?? null;
 
@@ -348,7 +352,7 @@ export function useRiderDashboard({ businessDayStart, refreshKey }: { businessDa
       cashPending += Math.max(0, p - (o.cash_received || 0));
     }
 
-    const unpaid = payFor(raw.unpaid, raw.unpaidOrders, raw.unpaidExtra, profile, biz, now);
+    const unpaid = payFor(raw.unpaid, raw.unpaidOrders, raw.unpaidExtra, profile, biz, now, gasTiers);
 
     const todayCount = range === "today" ? orders.length : null;
 
@@ -368,13 +372,14 @@ export function useRiderDashboard({ businessDayStart, refreshKey }: { businessDa
       },
       working: working ? { checkIn: working.record.check_in } : null,
       cash: { total: cashTotal, pending: cashPending, handed: cashTotal - cashPending },
-      gasNext: todayCount !== null ? nextGasTier(todayCount) : null,
+      gasNext: todayCount !== null ? nextGasTier(todayCount, gasTiers) : null,
       unpaid: { total: unpaid.reduce((a, x) => a + x.pay.total, 0), count: unpaid.length },
     };
-  }, [raw, profile, biz, now, range]);
+  }, [raw, profile, biz, now, range, gasTiers]);
 
   return {
     biz,
+    gasTiers,
     range,
     setRange,
     date,
@@ -410,7 +415,7 @@ export async function fetchPayHistory(riderId: string, profile: PayProfile, biz:
   const unpaid = records.filter((r) => r.payment_status !== PAID);
   const ctx = await fetchPayContext(riderId, records, biz, unpaid);
   return {
-    daily: payFor(records, ctx.orders, ctx.extra, profile, biz, Date.now()),
+    daily: payFor(records, ctx.orders, ctx.extra, profile, biz, Date.now(), currentGasTiers()),
     monthly: (monthly ?? []) as MonthlyPaymentRecord[],
   };
 }

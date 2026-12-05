@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { mediaUrl } from "@/lib/media";
 import { uploadMedia } from "@/lib/mediaUpload";
 import { autoGasFor, defaultSavingsFor } from "@/lib/riderPay";
+import { useGasTiers } from "@/hooks/useGasTiers";
 import { 
   ArrowLeft, Banknote, Calendar, Loader2, CheckCircle2, AlertTriangle, 
   Search, Edit3, X, Save, Clock, Package, DollarSign, Fuel, Trophy, User, ImagePlus, Check,
@@ -79,6 +80,7 @@ export default function PayrollPage() {
   const router = useRouter();
   const [, setCurrentUser] = useState<SupabaseUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const gasTiers = useGasTiers();
   
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -306,7 +308,7 @@ useEffect(() => {
     
     const isKitchen = record.profiles?.role === 'kitchen';
     const currentOrders = record.real_time_order_count ?? (record.order_count || 0);
-    const autoGas = autoGasFor(currentOrders, !!record.is_extra_shift);
+    const autoGas = autoGasFor(currentOrders, !!record.is_extra_shift, gasTiers);
     const proposedGas = (record.payment_status === 'จ่ายแล้ว' || record.total_pay > 0) 
   ? (record.gas_allowance || 0) 
   : autoGas;
@@ -485,7 +487,7 @@ useEffect(() => {
     const finalBasePay = (finalMinutes / 60) * currentRate;
 
     const finalOrders = record.real_time_order_count ?? (record.order_count || 0);
-    const autoGas = autoGasFor(finalOrders, !!record.is_extra_shift);
+    const autoGas = autoGasFor(finalOrders, !!record.is_extra_shift, gasTiers);
     
     const finalGas = record.total_pay > 0 ? (record.gas_allowance || 0) : autoGas;
     const finalSavings = (record.accumulated_savings === 0 || record.accumulated_savings == null) ? defaultSavingsFor(record.profiles?.default_savings, !!record.is_extra_shift) : record.accumulated_savings;
@@ -623,7 +625,7 @@ useEffect(() => {
       const displayBasePay = (displayMinutes / 60) * currentRate;
 
       const currentOrders = record.real_time_order_count ?? (record.order_count || 0);
-      const autoGas = autoGasFor(currentOrders, !!record.is_extra_shift);
+      const autoGas = autoGasFor(currentOrders, !!record.is_extra_shift, gasTiers);
       const isPaid = record.payment_status === 'จ่ายแล้ว';
       
       const displayGas = (isPaid || record.total_pay > 0) ? (record.gas_allowance || 0) : autoGas;
@@ -640,7 +642,7 @@ useEffect(() => {
 
       return total + displayTotal;
     }, 0);
-  }, [filteredRecords, currentTime]);
+  }, [filteredRecords, currentTime, gasTiers]);
 
   const handleExportMonthly = async (riderId: string, username: string) => {
     showToast("กำลังเตรียมข้อมูล Export...", "success");
@@ -786,7 +788,7 @@ useEffect(() => {
 
       const showOrderAndGas = record.profiles?.role !== 'kitchen';
       const currentOrders = record.real_time_order_count ?? (record.order_count || 0);
-      const autoGas = autoGasFor(currentOrders, !!record.is_extra_shift);
+      const autoGas = autoGasFor(currentOrders, !!record.is_extra_shift, gasTiers);
       
       const isPaid = record.payment_status === 'จ่ายแล้ว';
       const displayGas = (isPaid || record.total_pay > 0) ? (record.gas_allowance || 0) : autoGas;
@@ -964,7 +966,7 @@ useEffect(() => {
               const displayBasePay = (displayMinutes / 60) * currentRate;
 
               const currentOrders = record.real_time_order_count ?? (record.order_count || 0);
-              const autoGas = autoGasFor(currentOrders, !!record.is_extra_shift);
+              const autoGas = autoGasFor(currentOrders, !!record.is_extra_shift, gasTiers);
               
               const displayGas = (isPaid || record.total_pay > 0) ? (record.gas_allowance || 0) : autoGas;
 
@@ -1313,7 +1315,7 @@ useEffect(() => {
                             setEditForm({
                               ...editForm, 
                               order_count: newCount,
-                              gas_allowance: autoGasFor(newCount, !!editingRecord.is_extra_shift),
+                              gas_allowance: autoGasFor(newCount, !!editingRecord.is_extra_shift, gasTiers),
                               manual_total: null
                             });
                           }}

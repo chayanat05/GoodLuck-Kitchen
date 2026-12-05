@@ -4,8 +4,18 @@ import { bizDateOf, toDateInput, type BizTime } from "@/lib/dashboard/stats";
 export const PAID = "จ่ายแล้ว";
 export const DONE = "ส่งแล้ว/เสร็จ";
 
-/** ขั้นค่าน้ำมันตามจำนวนออเดอร์ต่อวัน (เรียงจากมากไปน้อย) */
-export const GAS_TIERS = [
+/** ขั้นค่าน้ำมัน: ส่งครบ min ออเดอร์ต่อวัน ได้ amount บาท */
+export interface GasTier {
+  min: number;
+  amount: number;
+}
+
+/**
+ * ค่าเริ่มต้น (ใช้เมื่อยังโหลดค่าจากหน้าตั้งค่าไม่เสร็จ หรือยังไม่เคยตั้ง)
+ * ค่าจริงแอดมินแก้ได้ที่ /setting → store_settings.gas_tiers
+ * เรียงจากมากไปน้อยเสมอ
+ */
+export const DEFAULT_GAS_TIERS: readonly GasTier[] = [
   { min: 71, amount: 350 },
   { min: 65, amount: 300 },
   { min: 55, amount: 250 },
@@ -13,15 +23,38 @@ export const GAS_TIERS = [
   { min: 31, amount: 150 },
   { min: 21, amount: 100 },
   { min: 0, amount: 50 },
-] as const;
+];
 
-export function getAutoGasAllowance(orders: number): number {
-  return GAS_TIERS.find((t) => orders >= t.min)!.amount;
+/**
+ * ตรวจ/จัดรูปขั้นค่าน้ำมันที่มาจากฐานข้อมูลหรือฟอร์ม
+ * - ตัดแถวที่ไม่ใช่ตัวเลขหรือติดลบ, รวมแถว min ซ้ำ (เอาแถวหลังสุด)
+ * - เรียงจากมากไปน้อย, ต้องมีขั้นเริ่มที่ 0 ออเดอร์ (ไม่มี → เพิ่ม 0 ออเดอร์ = 0 บาท)
+ * คืน null ถ้าข้อมูลใช้ไม่ได้เลย
+ */
+export function normalizeGasTiers(v: unknown): GasTier[] | null {
+  if (!Array.isArray(v)) return null;
+  const byMin = new Map<number, number>();
+  for (const t of v) {
+    const min = Number((t as GasTier)?.min);
+    const amount = Number((t as GasTier)?.amount);
+    if (!Number.isInteger(min) || min < 0 || !Number.isFinite(amount) || amount < 0) continue;
+    byMin.set(min, amount);
+  }
+  if (byMin.size === 0) return null;
+  if (!byMin.has(0)) byMin.set(0, 0);
+  return [...byMin].map(([min, amount]) => ({ min, amount })).sort((a, b) => b.min - a.min);
+}
+
+export function getAutoGasAllowance(orders: number, tiers: readonly GasTier[] = DEFAULT_GAS_TIERS): number {
+  return tiers.find((t) => orders >= t.min)?.amount ?? 0;
 }
 
 /** ขั้นถัดไป: ต้องส่งอีกกี่ออเดอร์ ถึงได้ค่าน้ำมันเท่าไร (null = ขั้นสูงสุดแล้ว) */
-export function nextGasTier(orders: number): { need: number; amount: number; atMin: number } | null {
-  const higher = [...GAS_TIERS].reverse().find((t) => t.min > orders);
+export function nextGasTier(
+  orders: number,
+  tiers: readonly GasTier[] = DEFAULT_GAS_TIERS,
+): { need: number; amount: number; atMin: number } | null {
+  const higher = [...tiers].reverse().find((t) => t.min > orders);
   return higher ? { need: higher.min - orders, amount: higher.amount, atMin: higher.min } : null;
 }
 
@@ -85,7 +118,8 @@ export function findExtraShifts(
 }
 
 /** ค่าน้ำมันอัตโนมัติของกะ (กะควบ = 0) */
-export const autoGasFor = (orders: number, extraShift: boolean) => (extraShift ? 0 : getAutoGasAllowance(orders));
+export const autoGasFor = (orders: number, extraShift: boolean, tiers: readonly GasTier[] = DEFAULT_GAS_TIERS) =>
+  extraShift ? 0 : getAutoGasAllowance(orders, tiers);
 
 /** เงินเก็บที่หักอัตโนมัติของกะ (กะควบ = 0) — ใช้เมื่อยังไม่ได้กำหนดเอง (0 หรือว่าง) */
 export const defaultSavingsFor = (profileDefault: number | null | undefined, extraShift: boolean) =>
@@ -101,6 +135,7 @@ export function recordPay(
   dayOrders: number,
   now: number,
   extraShift = false,
+  gasTiers: readonly GasTier[] = DEFAULT_GAS_TIERS,
 ): RecordPay {
   const isWorking = !r.check_out;
   const isPaid = r.payment_status === PAID;
@@ -114,7 +149,7 @@ export function recordPay(
 
   const orders = isPaid && (r.order_count || 0) > 0 ? r.order_count! : dayOrders;
   const showGas = profile.role !== "kitchen";
-  const gas = showGas ? (settled ? r.gas_allowance || 0 : autoGasFor(orders, extraShift)) : 0;
+  const gas = showGas ? (settled ? r.gas_allowance || 0 : autoGasFor(orders, extraShift, gasTiers)) : 0;
 
   const savings = settled
     ? r.accumulated_savings || 0

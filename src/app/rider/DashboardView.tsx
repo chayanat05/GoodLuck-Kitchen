@@ -10,7 +10,7 @@ import { Order } from '../../components/OrderCard';
 import { mediaUrl } from '@/lib/media';
 import { supabase } from '../../lib/supabase';
 import { payKind } from '@/lib/dashboard/stats';
-import { fmtMinutes, getAutoGasAllowance, GAS_TIERS, type AttendanceRecord, type RecordPay } from '@/lib/riderPay';
+import { fmtMinutes, getAutoGasAllowance, nextGasTier, type AttendanceRecord, type GasTier, type RecordPay } from '@/lib/riderPay';
 import {
   fetchPayHistory,
   useRiderDashboard,
@@ -153,7 +153,7 @@ export default function DashboardView({ riderName, onBack, activeOrdersCount, al
           <>
             <EarningsHero s={s} rangeLabel={rangeLabel} />
 
-            {dash.range === 'today' && s.working && <GasProgress count={s.orders.length} />}
+            {dash.range === 'today' && s.working && <GasProgress count={s.orders.length} tiers={dash.gasTiers} />}
 
             {/* ===== ตัวเลขหลัก ===== */}
             <div className="grid grid-cols-3 gap-3">
@@ -319,12 +319,11 @@ function Piece({ label, value, sub }: { label: string; value: string; sub?: stri
 }
 
 /** แถบความคืบหน้าค่าน้ำมันขั้นถัดไป (เฉพาะวันนี้ระหว่างกะ) */
-function GasProgress({ count }: { count: number }) {
-  const current = getAutoGasAllowance(count);
-  const tiers = [...GAS_TIERS].reverse(); // น้อย → มาก
-  const idx = tiers.findIndex((t) => t.amount === current);
-  const next = tiers[idx + 1];
-  const from = tiers[idx].min;
+function GasProgress({ count, tiers }: { count: number; tiers: readonly GasTier[] }) {
+  const current = getAutoGasAllowance(count, tiers);
+  const from = tiers.find((t) => count >= t.min)?.min ?? 0; // ขั้นปัจจุบันเริ่มที่กี่ออเดอร์
+  const n = nextGasTier(count, tiers);
+  const next = n ? { min: n.atMin, amount: n.amount } : null;
   const pct = next ? Math.min(100, ((count - from) / (next.min - from)) * 100) : 100;
   return (
     <section className="rounded-3xl bg-white p-4 shadow-[0_4px_24px_-8px_rgba(245,158,11,0.3)]">

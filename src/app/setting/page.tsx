@@ -3,8 +3,10 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { 
-  ArrowLeft, PaintBucket, Image as ImageIcon, Trash2, MoonStar, Settings, CheckCircle2, ChevronRight, AlertTriangle, Palette, ImagePlus, Maximize, Minimize, LayoutGrid, Clock, UserCheck
+  ArrowLeft, PaintBucket, Image as ImageIcon, Trash2, MoonStar, Settings, CheckCircle2, ChevronRight, AlertTriangle, Palette, ImagePlus, Maximize, Minimize, LayoutGrid, Clock, UserCheck, Fuel, Plus, RotateCcw
 } from 'lucide-react';
+import { DEFAULT_GAS_TIERS, normalizeGasTiers, type GasTier } from '@/lib/riderPay';
+import { setLocalGasTiers } from '@/hooks/useGasTiers';
 import { User as SupabaseUser } from '@supabase/supabase-js';
 
 const COLORS = [
@@ -17,7 +19,13 @@ const COLORS = [
   '#faf4ed', '#f5eae1', '#eaddcf', '#e4d4c8', '#d6d3d1', '#a8a29e', '#57534e', '#292524'
 ];
 
-type SettingView = 'menu' | 'theme' | 'store' | 'cutoff';
+type SettingView = 'menu' | 'theme' | 'store' | 'cutoff' | 'gas';
+
+/** แถวในฟอร์มขั้นค่าน้ำมัน (เก็บเป็นข้อความระหว่างพิมพ์ ให้ลบจนว่างได้) */
+interface GasRow { key: number; min: string; amount: string }
+let gasRowKey = 0;
+const toGasRows = (tiers: readonly GasTier[]): GasRow[] =>
+  [...tiers].sort((a, b) => a.min - b.min).map(t => ({ key: ++gasRowKey, min: String(t.min), amount: String(t.amount) }));
 type BgOption = 'cover' | 'contain' | 'repeat';
 
 interface Branch {
@@ -85,6 +93,10 @@ export default function SettingPage() {
 
   const [isSavingTime, setIsSavingTime] = useState(false);
 
+  // ขั้นค่าน้ำมันไรเดอร์ (เรียงน้อย → มาก ในฟอร์ม)
+  const [gasRows, setGasRows] = useState<GasRow[]>(() => toGasRows(DEFAULT_GAS_TIERS));
+  const [isSavingGas, setIsSavingGas] = useState(false);
+
   // 🌟 State สำหรับระบบล้างบอร์ด
   const [isClearBoardOpen, setIsClearBoardOpen] = useState(false);
   const [clearTarget, setClearTarget] = useState("ALL");
@@ -131,6 +143,10 @@ export default function SettingPage() {
       }
 
       const { data: settings } = await supabase.from('store_settings').select('rider_order_limit, shift1_start, shift1_end, shift2_start, shift2_end, business_day_start').eq('id', 1).single();
+      // แยก query: ถ้ายังไม่ได้รัน migration คอลัมน์ gas_tiers จะไม่มี แต่ค่าอื่นต้องโหลดได้ปกติ
+      const { data: gasData } = await supabase.from('store_settings').select('gas_tiers').eq('id', 1).single();
+      const loadedGas = normalizeGasTiers(gasData?.gas_tiers);
+      if (loadedGas && isMounted) setGasRows(toGasRows(loadedGas));
       if (settings && isMounted) {
         if (settings.rider_order_limit !== undefined) setRiderOrderLimit(settings.rider_order_limit);
         
@@ -308,6 +324,41 @@ export default function SettingPage() {
     }
   };
 
+  const handleSaveGasTiers = async () => {
+    const rows = gasRows.filter(r => r.min.trim() !== '' || r.amount.trim() !== '');
+    const parsed = rows.map(r => ({ min: Number(r.min), amount: Number(r.amount) }));
+    if (parsed.length === 0) {
+      showToast('ต้องมีอย่างน้อย 1 ขั้น', 'error');
+      return;
+    }
+    if (parsed.some(t => !Number.isInteger(t.min) || t.min < 0 || !Number.isFinite(t.amount) || t.amount < 0) || rows.some(r => r.min.trim() === '' || r.amount.trim() === '')) {
+      showToast('กรอกจำนวนออเดอร์ (จำนวนเต็ม) และค่าน้ำมันให้ครบทุกแถว', 'error');
+      return;
+    }
+    const mins = parsed.map(t => t.min);
+    if (new Set(mins).size !== mins.length) {
+      showToast('มีจำนวนออเดอร์ซ้ำกัน กรุณาแก้ให้ไม่ซ้ำ', 'error');
+      return;
+    }
+    if (!mins.includes(0)) {
+      showToast('ต้องมีขั้นเริ่มที่ 0 ออเดอร์ (ค่าน้ำมันขั้นต่ำ)', 'error');
+      return;
+    }
+    const tiers = normalizeGasTiers(parsed)!;
+
+    setIsSavingGas(true);
+    const { error } = await supabase.from('store_settings').update({ gas_tiers: tiers }).eq('id', 1);
+    setIsSavingGas(false);
+    if (error) {
+      console.error(error);
+      showToast('บันทึกค่าน้ำมันไม่สำเร็จ', 'error');
+      return;
+    }
+    setLocalGasTiers(tiers);
+    setGasRows(toGasRows(tiers));
+    showToast('บันทึกขั้นค่าน้ำมันสำเร็จ!');
+  };
+
   const handleClearBoard = async (e: React.FormEvent) => {
     e.preventDefault();
     setConfirmDialog({
@@ -365,6 +416,7 @@ export default function SettingPage() {
               {activeView === 'theme' && <><PaintBucket className="mr-2 text-blue-500" size={24} /> ตั้งค่าธีมสาขา</>}
               {activeView === 'store' && <><MoonStar className="mr-2 text-indigo-500" size={24} /> ตั้งค่าไรเดอร์</>}
               {activeView === 'cutoff' && <><Clock className="mr-2 text-emerald-500" size={24} /> ตั้งเวลาทำการ (Shift)</>}
+              {activeView === 'gas' && <><Fuel className="mr-2 text-amber-500" size={24} /> ตั้งค่าค่าน้ำมัน (ไรเดอร์)</>}
             </h1>
           </div>
         </div>
@@ -422,6 +474,22 @@ export default function SettingPage() {
                   </div>
                 </div>
                 <ChevronRight size={24} className="text-slate-300 group-hover:text-emerald-500 transition-colors group-hover:translate-x-1" />
+              </button>
+
+              <button
+                onClick={() => setActiveView('gas')}
+                className="w-full flex items-center justify-between p-5 bg-white border border-slate-100 hover:border-amber-200 hover:bg-amber-50/50 hover:shadow-md rounded-2xl transition-all cursor-pointer group"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center text-amber-500 group-hover:scale-110 transition-transform">
+                    <Fuel size={24} />
+                  </div>
+                  <div className="text-left">
+                    <h3 className="font-black text-slate-800 text-lg">ตั้งค่าค่าน้ำมัน (ไรเดอร์)</h3>
+                    <p className="text-xs font-medium text-slate-500 mt-0.5">กำหนดค่าน้ำมันตามจำนวนออเดอร์ที่ส่งต่อวัน</p>
+                  </div>
+                </div>
+                <ChevronRight size={24} className="text-slate-300 group-hover:text-amber-500 transition-colors group-hover:translate-x-1" />
               </button>
 
               {/* การอนุมัติ/ปิดใช้งาน และการเห็นสาขา ย้ายไปอยู่หน้าจัดการพนักงานที่เดียว */}
@@ -534,6 +602,87 @@ export default function SettingPage() {
                   className="mt-6 w-full flex items-center justify-center py-4 text-white bg-emerald-600 hover:bg-emerald-700 rounded-2xl transition-all font-black shadow-lg cursor-pointer active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-base"
                 >
                   {isSavingTime ? 'กำลังบันทึก...' : 'บันทึกเวลาทำการทั้งหมด'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeView === 'gas' && (
+            <div className="animate-in fade-in slide-in-from-right-4 duration-300 space-y-6 py-4">
+              <div className="bg-amber-50/50 rounded-4xl p-6 md:p-8 border border-amber-100 relative overflow-hidden">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm text-amber-500 shrink-0">
+                    <Fuel size={32} />
+                  </div>
+                  <div>
+                    <h4 className="font-black text-slate-800 text-xl">ขั้นค่าน้ำมันรายวัน</h4>
+                    <p className="text-sm font-medium text-slate-500 mt-1">
+                      ส่งครบกี่ออเดอร์ต่อวัน ได้ค่าน้ำมันเท่าไร (ใช้คิดเงินในหน้าจ่ายเงินและแดชบอร์ดไรเดอร์)
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl border border-amber-100 shadow-sm space-y-3">
+                  <div className="grid grid-cols-[1fr_1fr_auto] gap-3 px-1 text-[10px] font-black text-slate-500 uppercase tracking-wide">
+                    <span>ส่งครบ (ออเดอร์/วัน)</span>
+                    <span>ได้ค่าน้ำมัน (บาท)</span>
+                    <span className="w-10" />
+                  </div>
+                  {gasRows.map((row) => (
+                    <div key={row.key} className="grid grid-cols-[1fr_1fr_auto] gap-3 items-center">
+                      <input
+                        type="number" min="0" step="1" inputMode="numeric"
+                        value={row.min}
+                        onChange={(e) => setGasRows(prev => prev.map(r => r.key === row.key ? { ...r, min: e.target.value } : r))}
+                        className="w-full bg-slate-50 border border-slate-200 p-3 rounded-xl text-base font-black text-slate-700 outline-none focus:ring-4 focus:ring-amber-500/10 focus:border-amber-500"
+                      />
+                      <input
+                        type="number" min="0" step="1" inputMode="numeric"
+                        value={row.amount}
+                        onChange={(e) => setGasRows(prev => prev.map(r => r.key === row.key ? { ...r, amount: e.target.value } : r))}
+                        className="w-full bg-slate-50 border border-slate-200 p-3 rounded-xl text-base font-black text-amber-600 outline-none focus:ring-4 focus:ring-amber-500/10 focus:border-amber-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setGasRows(prev => prev.filter(r => r.key !== row.key))}
+                        disabled={gasRows.length <= 1}
+                        title="ลบขั้นนี้"
+                        className="w-10 h-10 flex items-center justify-center rounded-xl text-rose-500 hover:bg-rose-50 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  ))}
+
+                  <div className="flex gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setGasRows(prev => [...prev, { key: ++gasRowKey, min: '', amount: '' }])}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl border-2 border-dashed border-amber-200 text-amber-600 font-black text-sm hover:bg-amber-50 cursor-pointer"
+                    >
+                      <Plus size={16} /> เพิ่มขั้น
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGasRows(toGasRows(DEFAULT_GAS_TIERS))}
+                      className="flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-slate-200 text-slate-500 font-bold text-sm hover:bg-slate-50 cursor-pointer"
+                    >
+                      <RotateCcw size={16} /> ค่าเดิม
+                    </button>
+                  </div>
+
+                  <p className="text-[10px] text-amber-600 font-bold leading-relaxed pt-1">
+                    * ต้องมีขั้น 0 ออเดอร์ (ค่าน้ำมันขั้นต่ำ) · ระบบเรียงให้อัตโนมัติตอนบันทึก
+                    <br />* มีผลกับกะที่ยังไม่ได้บันทึกยอด/ยังไม่จ่าย — กะที่จ่ายแล้วใช้ยอดเดิมที่บันทึกไว้ · กะควบไม่ได้ค่าน้ำมันซ้ำเหมือนเดิม
+                  </p>
+                </div>
+
+                <button
+                  onClick={handleSaveGasTiers}
+                  disabled={isSavingGas}
+                  className="mt-6 w-full flex items-center justify-center py-4 text-white bg-amber-500 hover:bg-amber-600 rounded-2xl transition-all font-black shadow-lg cursor-pointer active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-base"
+                >
+                  {isSavingGas ? 'กำลังบันทึก...' : 'บันทึกขั้นค่าน้ำมัน'}
                 </button>
               </div>
             </div>
