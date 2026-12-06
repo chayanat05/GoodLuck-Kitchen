@@ -145,6 +145,9 @@ export default function InstallPwaPrompt({ enabled }: { enabled: boolean }) {
                   ? "เปิดจากไอคอนบนหน้าจอ เต็มจอ และ ได้รับแจ้งเตือนออเดอร์ใหม่ (iPhone ต้องติดตั้งก่อนถึงจะได้แจ้งเตือน)"
                   : "เปิดจากไอคอนบนหน้าจอ เต็มจอ ไม่มีแถบเว็บ และใช้งานลื่นกว่า"}
             </p>
+            <p className="mt-3 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-sm font-bold">
+              ใช้พื้นที่ไม่ถึง 10 MB (เล็กกว่ารูปถ่าย 3 รูป)
+            </p>
             <div className="w-full grid grid-cols-2 gap-2 mt-6">
               <button type="button" onClick={close} className="h-13 rounded-2xl bg-slate-100 text-slate-700 font-bold text-base active:scale-95 transition cursor-pointer">
                 ไว้ทีหลัง
