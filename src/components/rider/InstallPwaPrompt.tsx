@@ -41,10 +41,39 @@ function detectPlatform(): Platform {
   return window.__glInstallEvent ? "android-prompt" : "android-manual";
 }
 
+// iPhone: ทุกเบราว์เซอร์ใช้ WebKit เหมือน Safari ติดตั้งได้เหมือนกัน (iOS 16.4+) แต่ปุ่มแชร์อยู่คนละที่
+type IosBrowser = "safari" | "chrome" | "edge" | "firefox" | "other";
+
+function iosInfo(): { browser: IosBrowser; canInstall: boolean } {
+  const ua = navigator.userAgent;
+  const browser: IosBrowser = /CriOS/i.test(ua)
+    ? "chrome"
+    : /EdgiOS/i.test(ua)
+      ? "edge"
+      : /FxiOS/i.test(ua)
+        ? "firefox"
+        : /Safari/i.test(ua) && !/GSA\//i.test(ua)
+          ? "safari"
+          : "other";
+  // iOS ต่ำกว่า 16.4 → ติดตั้งได้เฉพาะจาก Safari (iPad โหมดเดสก์ท็อปไม่บอกเวอร์ชัน → ถือว่าใหม่พอ)
+  const m = ua.match(/OS (\d+)_(\d+)/);
+  const oldIos = m ? Number(m[1]) < 16 || (Number(m[1]) === 16 && Number(m[2]) < 4) : false;
+  return { browser, canInstall: browser === "safari" || !oldIos };
+}
+
+const SHARE_WHERE: Record<IosBrowser, string> = {
+  safari: "ที่แถบด้านล่าง (หรือด้านบน) ของ Safari",
+  chrome: "ไอคอนมุมขวาในช่องที่อยู่เว็บด้านบนของ Chrome",
+  edge: "ในเมนู ⋯ ด้านล่างของ Edge",
+  firefox: "ในเมนู ☰ ด้านล่างของ Firefox",
+  other: "ในเมนูของเบราว์เซอร์",
+};
+
 export default function InstallPwaPrompt({ enabled }: { enabled: boolean }) {
   const [open, setOpen] = useState(false);
   const [platform, setPlatform] = useState<Platform>("android-manual");
   const [showSteps, setShowSteps] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!enabled || isStandalone()) return;
@@ -70,6 +99,8 @@ export default function InstallPwaPrompt({ enabled }: { enabled: boolean }) {
   }, [enabled]);
 
   if (!open) return null;
+
+  const ios = platform === "ios" ? iosInfo() : { browser: "safari" as IosBrowser, canInstall: true };
 
   // จำว่าวันนี้ตอบแล้ว เฉพาะตอนไรเดอร์กดปุ่มเอง (ปิดแอป/รีเฟรชโดยไม่กด → เด้งใหม่)
   const close = () => {
@@ -127,10 +158,25 @@ export default function InstallPwaPrompt({ enabled }: { enabled: boolean }) {
           <div className="p-6 pt-7">
             <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2"><Smartphone size={22} /> วิธีติดตั้ง</h2>
             <ol className="mt-5 space-y-4">
-              {platform === "ios" ? (
+              {platform === "ios" && !ios.canInstall ? (
                 <>
-                  <Step n={1}>กดปุ่ม <b>แชร์</b> <Share size={18} className="inline -mt-1 text-blue-600" /> (ด้านล่างหรือด้านบนของ Safari)</Step>
-                  <Step n={2}>เลื่อนลงแล้วกด <b>เพิ่มไปยังหน้าจอโฮม</b> <SquarePlus size={18} className="inline -mt-1" /></Step>
+                  <Step n={1}>
+                    iPhone รุ่นนี้ติดตั้งได้จาก <b>Safari</b> เท่านั้น — คัดลอกลิงก์หน้านี้{" "}
+                    <button
+                      type="button"
+                      onClick={() => { navigator.clipboard?.writeText(window.location.origin + "/rider").then(() => setCopied(true)).catch(() => {}); }}
+                      className="mt-1.5 px-3 h-9 rounded-xl bg-blue-50 text-blue-700 font-bold text-sm active:scale-95 transition cursor-pointer"
+                    >
+                      {copied ? "คัดลอกแล้ว ✓" : "คัดลอกลิงก์"}
+                    </button>
+                  </Step>
+                  <Step n={2}>เปิดแอป <b>Safari</b> แล้ววางลิงก์</Step>
+                  <Step n={3}>กดปุ่ม <b>แชร์</b> <Share size={18} className="inline -mt-1 text-blue-600" /> → <b>เพิ่มไปยังหน้าจอโฮม</b></Step>
+                </>
+              ) : platform === "ios" ? (
+                <>
+                  <Step n={1}>กดปุ่ม <b>แชร์</b> <Share size={18} className="inline -mt-1 text-blue-600" /> {SHARE_WHERE[ios.browser]}</Step>
+                  <Step n={2}>เลื่อนหาแล้วกด <b>เพิ่มไปยังหน้าจอโฮม</b> <SquarePlus size={18} className="inline -mt-1" /> (ถ้าไม่เห็น กด &quot;ดูเพิ่มเติม&quot;)</Step>
                   <Step n={3}>กด <b>เพิ่ม</b> มุมขวาบน แล้วเปิดแอปจากไอคอน GoodLuck บนหน้าจอ</Step>
                 </>
               ) : (
