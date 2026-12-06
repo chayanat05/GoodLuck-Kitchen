@@ -145,6 +145,7 @@ export default function SettingPage() {
   const [drinkWords, setDrinkWords] = useState<DrinkWords>(DEFAULT_DRINK_WORDS);
   const [isSavingDrink, setIsSavingDrink] = useState(false);
   const [drinkTest, setDrinkTest] = useState('');
+  const drinkSaveChainRef = useRef<Promise<void>>(Promise.resolve());
 
   // 🌟 State สำหรับระบบล้างบอร์ด
   const [isClearBoardOpen, setIsClearBoardOpen] = useState(false);
@@ -416,22 +417,28 @@ export default function SettingPage() {
     showToast('บันทึกขั้นค่าน้ำมันสำเร็จ!');
   };
 
-  const handleSaveDrinkWords = async () => {
-    const payload = toDbDrinkWords(drinkWords);
+  // เพิ่ม/ลบคำ = บันทึกทันที (ไม่ต้องกดปุ่มบันทึก) · เข้าคิวทีละครั้ง กดเร็วๆ ค่าสุดท้ายก็ยังถูก
+  const persistDrinkWords = (next: DrinkWords) => {
+    const payload = toDbDrinkWords(next);
     if (payload.drink.length === 0) {
       showToast('ต้องมีคำที่แปลว่ามีน้ำอย่างน้อย 1 คำ', 'error');
       return;
     }
+    const prev = drinkWords;
+    setDrinkWords(next);
     setIsSavingDrink(true);
-    const { error } = await supabase.from('store_settings').update({ drink_words: payload }).eq('id', 1);
-    setIsSavingDrink(false);
-    if (error) {
-      console.error(error);
-      showToast('บันทึกคำตรวจจับไม่สำเร็จ', 'error');
-      return;
-    }
-    setLocalDrinkWords(payload);
-    showToast('บันทึกคำตรวจจับเมนูน้ำสำเร็จ!');
+    drinkSaveChainRef.current = drinkSaveChainRef.current.then(async () => {
+      const { data, error } = await supabase.from('store_settings').update({ drink_words: payload }).eq('id', 1).select('id');
+      if (error || !data || data.length === 0) {
+        // ไม่มีแถวถูกแก้ = ไม่มีสิทธิ์ (RLS) หรือคอลัมน์ยังไม่มี → ย้อนค่ากลับให้ตรงกับฐานข้อมูล
+        console.error('save drink_words failed', error);
+        setDrinkWords(prev);
+        showToast('บันทึกคำตรวจจับไม่สำเร็จ', 'error');
+        return;
+      }
+      setLocalDrinkWords(payload);
+      showToast('บันทึกแล้ว ✓');
+    }).finally(() => setIsSavingDrink(false));
   };
 
   const handleClearBoard = async (e: React.FormEvent) => {
@@ -801,13 +808,13 @@ export default function SettingPage() {
                   <div className="bg-white p-5 rounded-2xl border border-sky-100 shadow-sm">
                     <label className="block text-xs font-black text-sky-700 mb-1 uppercase tracking-wide">🥤 คำที่แปลว่ามีน้ำ</label>
                     <p className="text-[11px] font-medium text-slate-400 mb-3">เช่น ชา, กาแฟ, โค้ก — เจอคำไหนก็ถือว่ามีน้ำ</p>
-                    <WordChips tone="sky" words={drinkWords.drink} onChange={(w) => setDrinkWords(prev => ({ ...prev, drink: w }))} />
+                    <WordChips tone="sky" words={drinkWords.drink} onChange={(w) => persistDrinkWords({ ...drinkWords, drink: w })} />
                   </div>
 
                   <div className="bg-white p-5 rounded-2xl border border-rose-100 shadow-sm">
                     <label className="block text-xs font-black text-rose-600 mb-1 uppercase tracking-wide">🍜 คำยกเว้น (เป็นอาหาร ไม่ใช่น้ำ)</label>
                     <p className="text-[11px] font-medium text-slate-400 mb-3">เช่น น้ำปลา, น้ำซุป, ชาม — ระบบตัดคำเหล่านี้ทิ้งก่อนค้นหา กัน &quot;น้ำ&quot;/&quot;ชา&quot; ในชื่ออาหารทำให้เข้าใจผิด</p>
-                    <WordChips tone="rose" words={drinkWords.notDrink} onChange={(w) => setDrinkWords(prev => ({ ...prev, notDrink: w }))} />
+                    <WordChips tone="rose" words={drinkWords.notDrink} onChange={(w) => persistDrinkWords({ ...drinkWords, notDrink: w })} />
                   </div>
 
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -826,22 +833,27 @@ export default function SettingPage() {
                     })()}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setDrinkWords(DEFAULT_DRINK_WORDS)}
-                    className="flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-500 font-bold text-sm hover:bg-slate-50 cursor-pointer"
-                  >
-                    <RotateCcw size={16} /> กลับเป็นค่าเดิม
-                  </button>
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDialog({
+                        isOpen: true,
+                        title: 'กลับเป็นค่าเดิม?',
+                        message: 'คำที่เพิ่ม/ลบเองทั้งหมดจะหายไป และใช้ชุดคำเริ่มต้นของระบบแทน',
+                        onConfirm: () => {
+                          setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+                          persistDrinkWords(DEFAULT_DRINK_WORDS);
+                        },
+                      })}
+                      className="flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-500 font-bold text-sm hover:bg-slate-50 cursor-pointer"
+                    >
+                      <RotateCcw size={16} /> กลับเป็นค่าเดิม
+                    </button>
+                    <span className={`text-xs font-black ${isSavingDrink ? 'text-sky-500 animate-pulse' : 'text-emerald-600'}`}>
+                      {isSavingDrink ? 'กำลังบันทึก...' : '✓ เพิ่ม/ลบคำแล้วบันทึกอัตโนมัติ'}
+                    </span>
+                  </div>
                 </div>
-
-                <button
-                  onClick={handleSaveDrinkWords}
-                  disabled={isSavingDrink}
-                  className="mt-6 w-full flex items-center justify-center py-4 text-white bg-sky-500 hover:bg-sky-600 rounded-2xl transition-all font-black shadow-lg cursor-pointer active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-base"
-                >
-                  {isSavingDrink ? 'กำลังบันทึก...' : 'บันทึกคำตรวจจับ'}
-                </button>
               </div>
             </div>
           )}
