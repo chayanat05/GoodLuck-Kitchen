@@ -48,6 +48,7 @@ import { useFCM } from "@/hooks/useFCM";
 import AttendanceCameraModal from "@/components/AttendanceCameraModal";
 import RiderLiveMapModal from "@/components/RiderLiveMapModal";
 import { CoffeeRider, DeliverySuccess, TakeJobToast } from "@/components/rider/RiderAnimations";
+import { RiderFontScalePicker } from "@/components/rider/RiderFontScale";
 import { splitBizTime, useBusinessDayStart } from "@/hooks/useBusinessDayStart";
 import { useRiderLiveSender } from "@/hooks/useRiderLive";
 
@@ -972,12 +973,12 @@ export default function RiderPage() {
       >
         <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar p-3 flex flex-col gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[22px] font-extrabold leading-none mr-0.5">{order.order_number}</span>
+            <span className="text-[1.375rem] font-extrabold leading-none mr-0.5">{order.order_number}</span>
             <span className="text-xs font-bold px-1.5 py-0.5 rounded-md bg-black/30 truncate max-w-24">{branch?.name || "ไม่ระบุ"}</span>
             {order.job_type && <span className="text-xs font-bold px-1.5 py-0.5 rounded-md bg-white/20">{order.job_type}</span>}
             {order.status !== "ส่งแล้ว/เสร็จ" && (
               <span
-                className={`ml-auto flex items-center gap-1 text-[13px] font-bold px-1.5 py-0.5 rounded-md ${
+                className={`ml-auto flex items-center gap-1 text-[0.8125rem] font-bold px-1.5 py-0.5 rounded-md ${
                   isLate ? "bg-white text-rose-800" : isNearLate ? "bg-amber-400 text-amber-950" : "bg-black/30"
                 }`}
               >
@@ -993,21 +994,21 @@ export default function RiderPage() {
                 <CupSoda size={24} />
               </span>
               <span className="flex flex-col leading-tight">
-                <span className="text-[19px] font-extrabold">มีน้ำ อย่าลืมหยิบ!</span>
-                <span className="text-[13px] font-semibold text-sky-700">เช็กให้ครบก่อนออกจากร้าน</span>
+                <span className="text-[1.1875rem] font-extrabold">มีน้ำ อย่าลืมหยิบ!</span>
+                <span className="text-[0.8125rem] font-semibold text-sky-700">เช็กให้ครบก่อนออกจากร้าน</span>
               </span>
             </div>
           )}
 
           <div className="flex items-center justify-between gap-2">
-            <span className={`inline-flex items-center gap-1.5 bg-white ${pill.color} text-[13px] font-bold px-2.5 py-0.5 rounded-full`}>
+            <span className={`inline-flex items-center gap-1.5 bg-white ${pill.color} text-[0.8125rem] font-bold px-2.5 py-0.5 rounded-full`}>
               <span className={`w-2 h-2 rounded-full ${pill.dot}`} />
               {pill.text}
             </span>
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setSelectedViewOrder(order); setShowContactInfo(false); }}
-              className="flex items-center gap-1 text-[13px] font-bold px-2 py-1 rounded-md bg-white/15 hover:bg-white/25 active:scale-95 transition cursor-pointer"
+              className="flex items-center gap-1 text-[0.8125rem] font-bold px-2 py-1 rounded-md bg-white/15 hover:bg-white/25 active:scale-95 transition cursor-pointer"
             >
               <Eye size={14} /> ดูข้อมูล
             </button>
@@ -1027,7 +1028,7 @@ export default function RiderPage() {
           )}
 
           {order.menu && (
-            <div className="bg-black/15 rounded-lg px-2.5 py-2 text-[17px] font-semibold leading-snug whitespace-pre-line">
+            <div className="bg-black/15 rounded-lg px-2.5 py-2 text-[1.0625rem] font-semibold leading-snug whitespace-pre-line">
               {order.menu}
             </div>
           )}
@@ -1053,7 +1054,7 @@ export default function RiderPage() {
               <div className="text-xs font-bold text-amber-200 flex items-center gap-1">
                 <AlertTriangle size={12} /> โน้ตจากลูกค้า
               </div>
-              <div className="text-[15px] leading-snug line-clamp-3">{order.details}</div>
+              <div className="text-[0.9375rem] leading-snug line-clamp-3">{order.details}</div>
             </div>
           )}
 
@@ -1069,7 +1070,7 @@ export default function RiderPage() {
                 <span className="flex items-center gap-2">
                   <span className="text-2xl font-extrabold tabular-nums">฿{order.total_price}</span>
                   {order.payment_method && (
-                    <span className="text-[13px] font-bold px-1.5 py-0.5 rounded-md bg-white/25">{order.payment_method}</span>
+                    <span className="text-[0.8125rem] font-bold px-1.5 py-0.5 rounded-md bg-white/25">{order.payment_method}</span>
                   )}
                 </span>
               )
@@ -1079,14 +1080,14 @@ export default function RiderPage() {
 
         <div className="shrink-0 bg-black/20 px-3 py-2.5 flex flex-col gap-2">
           {activeTab === "available" && isTaking ? (
-            <div className="gl-btn-ok w-full h-11 rounded-xl bg-emerald-500 text-white text-[17px] font-extrabold flex items-center justify-center gap-2">
+            <div className="gl-btn-ok w-full h-11 rounded-xl bg-emerald-500 text-white text-[1.0625rem] font-extrabold flex items-center justify-center gap-2">
               <CheckCircle2 size={22} /> รับแล้ว!
             </div>
           ) : activeTab === "available" ? (
             <button
               disabled={!!takingId}
               onClick={() => handleTakeJob(order)}
-              className="w-full h-11 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-[17px] font-extrabold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer shadow-md"
+              className="w-full h-11 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-[1.0625rem] font-extrabold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer shadow-md"
             >
               <Zap size={18} className="fill-blue-600 text-blue-600" /> กดรับงานนี้
             </button>
@@ -1251,8 +1252,8 @@ export default function RiderPage() {
             {riderInitial}
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-[17px] font-bold leading-tight truncate">สวัสดี, {riderName}</div>
-            <div className="text-[13px] font-semibold flex items-center gap-1.5">
+            <div className="text-[1.0625rem] font-bold leading-tight truncate">สวัสดี, {riderName}</div>
+            <div className="text-[0.8125rem] font-semibold flex items-center gap-1.5">
               {myLocation ? (
                 <>
                   <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
@@ -1281,7 +1282,7 @@ export default function RiderPage() {
             <input
               type="text"
               placeholder="ค้นหาที่อยู่ เลขบ้าน หมู่บ้าน"
-              className="flex-1 min-w-0 bg-transparent border-none outline-none text-[15px] text-slate-900 placeholder-slate-500"
+              className="flex-1 min-w-0 bg-transparent border-none outline-none text-[0.9375rem] text-slate-900 placeholder-slate-500"
               value={locationSearchQuery}
               onChange={(e) => handleLocationSearch(e.target.value)}
               onFocus={() => { if (unifiedResults.length > 0) setShowSuggestions(true); }}
@@ -1334,8 +1335,8 @@ export default function RiderPage() {
         <div role="alert" className="shrink-0 mx-3 mt-2 bg-rose-800 text-white rounded-xl px-3 py-2 flex items-center gap-2.5 shadow-lg shadow-rose-800/30 animate-in slide-in-from-top-5 duration-300 z-20">
           <AlertTriangle size={22} className="shrink-0 animate-wiggle" />
           <div>
-            <div className="text-[15px] font-bold leading-tight">มีออเดอร์เกินเวลา {lateRiderOrders.length} งาน</div>
-            <div className="text-[13px] opacity-90">รีบนำส่งลูกค้าก่อนนะครับ</div>
+            <div className="text-[0.9375rem] font-bold leading-tight">มีออเดอร์เกินเวลา {lateRiderOrders.length} งาน</div>
+            <div className="text-[0.8125rem] opacity-90">รีบนำส่งลูกค้าก่อนนะครับ</div>
           </div>
         </div>
       )}
@@ -1348,7 +1349,7 @@ export default function RiderPage() {
               <h2 className="text-xl font-extrabold">
                 งานว่าง <span className="text-blue-700">{availableOrders.length}</span>
               </h2>
-              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-700">
+              <div className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-slate-700">
                 <span className="bg-white rounded-md px-2 py-0.5">ในมือ <b className="tabular-nums">{activeOrders.length}/{orderLimit}</b></span>
                 <span className="bg-white rounded-md px-2 py-0.5">ส่งแล้ว <b className="tabular-nums">{shiftCompletedOrders.length}</b></span>
               </div>
@@ -1394,7 +1395,7 @@ export default function RiderPage() {
           <div className="flex-1 min-h-0 flex flex-col w-full pt-2 pb-19 gap-2 animate-in fade-in duration-500">
             <div className="flex items-center gap-2 px-3.5 shrink-0">
               <h2 className="flex-1 text-xl font-extrabold">
-                งานของฉัน <span className="text-[13px] text-slate-600 font-semibold">ถืออยู่ {activeOrders.length}/{orderLimit}</span>
+                งานของฉัน <span className="text-[0.8125rem] text-slate-600 font-semibold">ถืออยู่ {activeOrders.length}/{orderLimit}</span>
               </h2>
               {orderLimit <= 6 && (
                 <div className="flex gap-1" aria-hidden="true">
@@ -1428,15 +1429,15 @@ export default function RiderPage() {
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain hide-scrollbar pb-24 pt-2 px-3 w-full mx-auto max-w-2xl animate-in fade-in duration-500 space-y-2.5">
             <div>
               <h2 className="text-xl font-extrabold">ประวัติรอบวันนี้</h2>
-              <p className="text-[13px] text-slate-600 font-medium">
+              <p className="text-[0.8125rem] text-slate-600 font-medium">
                 นับตั้งแต่ตัดรอบ {String(cutOff.h).padStart(2, "0")}:{String(cutOff.m).padStart(2, "0")} น.
               </p>
             </div>
 
             <section aria-label="สรุปวันนี้" className="bg-blue-700 text-white rounded-2xl p-3.5 flex flex-col gap-2.5">
               <div className="flex items-baseline gap-2">
-                <span className="text-[44px] font-extrabold leading-none tabular-nums">{shiftCompletedOrders.length}</span>
-                <span className="text-[17px] font-semibold">งานที่ส่งสำเร็จ</span>
+                <span className="text-[2.75rem] font-extrabold leading-none tabular-nums">{shiftCompletedOrders.length}</span>
+                <span className="text-[1.0625rem] font-semibold">งานที่ส่งสำเร็จ</span>
               </div>
               {historyByBranch.length > 0 && (
                 <div className="grid grid-cols-2 gap-2.5">
@@ -1457,7 +1458,7 @@ export default function RiderPage() {
               </div>
             ) : (
               <>
-                <h3 className="text-[17px] font-extrabold pt-1 px-0.5">รายการล่าสุด</h3>
+                <h3 className="text-[1.0625rem] font-extrabold pt-1 px-0.5">รายการล่าสุด</h3>
                 <ul className="bg-white rounded-2xl overflow-hidden divide-y divide-slate-100">
                   {shiftCompletedOrders.map((order, idx) => {
                     const branch = branches.find((b) => b.id === order.branch_id);
@@ -1471,13 +1472,13 @@ export default function RiderPage() {
                         >
                           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isMainBranch ? "bg-red-600" : "bg-blue-900"}`} aria-hidden="true" />
                           <span className="flex-1 min-w-0">
-                            <span className="block text-[17px] font-bold">{order.order_number}</span>
-                            <span className="block text-[13px] text-slate-600 truncate">
+                            <span className="block text-[1.0625rem] font-bold">{order.order_number}</span>
+                            <span className="block text-[0.8125rem] text-slate-600 truncate">
                               {order.job_type}{branch?.name ? ` · ${branch.name}` : ""}
                             </span>
                           </span>
                           <span className="flex flex-col items-end">
-                            <span className="text-[15px] font-bold tabular-nums">
+                            <span className="text-[0.9375rem] font-bold tabular-nums">
                               {order.end_time ? new Date(order.end_time).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) : "-"}
                             </span>
                             <span className="text-xs font-bold text-emerald-700">สำเร็จ</span>
@@ -1505,7 +1506,7 @@ export default function RiderPage() {
           className={`relative h-12 rounded-xl flex flex-col items-center justify-center transition cursor-pointer ${activeTab === "available" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
         >
           <Zap size={22} className={activeTab === "available" ? "fill-blue-700" : ""} />
-          <span className={`text-[13px] ${activeTab === "available" ? "font-bold" : "font-semibold"}`}>งานว่าง</span>
+          <span className={`text-[0.8125rem] ${activeTab === "available" ? "font-bold" : "font-semibold"}`}>งานว่าง</span>
           {availableOrders.length > 0 && (
             <span className="absolute top-0.5 right-[22%] min-w-4.5 h-4.5 px-1 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center">
               {availableOrders.length}
@@ -1520,7 +1521,7 @@ export default function RiderPage() {
           className={`${jobsBump > 0 ? "gl-tab-bump" : ""} relative h-12 rounded-xl flex flex-col items-center justify-center transition cursor-pointer ${activeTab === "jobs" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
         >
           <ClipboardList size={22} />
-          <span className={`text-[13px] ${activeTab === "jobs" ? "font-bold" : "font-semibold"}`}>งานของฉัน</span>
+          <span className={`text-[0.8125rem] ${activeTab === "jobs" ? "font-bold" : "font-semibold"}`}>งานของฉัน</span>
           {activeOrders.length > 0 && (
             <span className={`${jobsBump > 0 ? "gl-badge-bump" : ""} absolute top-0.5 right-[18%] min-w-4.5 h-4.5 px-1 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center`}>
               {activeOrders.length}
@@ -1534,7 +1535,7 @@ export default function RiderPage() {
           className={`relative h-12 rounded-xl flex flex-col items-center justify-center transition cursor-pointer ${activeTab === "history" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
         >
           <History size={22} />
-          <span className={`text-[13px] ${activeTab === "history" ? "font-bold" : "font-semibold"}`}>ประวัติ</span>
+          <span className={`text-[0.8125rem] ${activeTab === "history" ? "font-bold" : "font-semibold"}`}>ประวัติ</span>
         </button>
       </nav>
 
@@ -1545,7 +1546,7 @@ export default function RiderPage() {
           <aside aria-label="เมนูด้านข้าง" className="relative w-[81%] max-w-80 h-full bg-slate-50 rounded-r-[28px] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-left duration-300 z-10">
             <div className="bg-white px-5 pt-6 pb-5 flex flex-col gap-4 border-b border-slate-200">
               <div className="flex items-start justify-between">
-                <div className="w-15 h-15 rounded-[20px] bg-blue-700 text-white flex items-center justify-center text-[26px] font-extrabold">
+                <div className="w-15 h-15 rounded-[20px] bg-blue-700 text-white flex items-center justify-center text-[1.625rem] font-extrabold">
                   {riderInitial}
                 </div>
                 <button
@@ -1558,7 +1559,7 @@ export default function RiderPage() {
                 </button>
               </div>
               <div>
-                <div className="text-[22px] font-extrabold leading-tight">{riderName}</div>
+                <div className="text-[1.375rem] font-extrabold leading-tight">{riderName}</div>
                 <div className="text-sm text-slate-600 font-medium mt-1">
                   {roleLabel}{myBranchName ? ` · ${myBranchName}` : ""}
                 </div>
@@ -1567,7 +1568,7 @@ export default function RiderPage() {
               {activeAttendance ? (
                 <div className="bg-emerald-50 rounded-2xl py-3 pr-3 pl-3.5 flex items-center gap-3">
                   <div className="flex-1">
-                    <div className="flex items-center gap-1.5 text-[13px] font-bold text-emerald-800">
+                    <div className="flex items-center gap-1.5 text-[0.8125rem] font-bold text-emerald-800">
                       <span className="w-2 h-2 rounded-full bg-emerald-500" /> เข้างานแล้ว
                     </div>
                     <div className="text-xl font-extrabold text-emerald-950 tabular-nums">{checkInTime} น.</div>
@@ -1575,7 +1576,7 @@ export default function RiderPage() {
                   <button
                     type="button"
                     onClick={() => { setIsMenuOpen(false); setCameraAction("out"); setShowCameraModal(true); }}
-                    className="h-11 px-4 rounded-xl bg-white text-rose-800 text-[15px] font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition cursor-pointer"
+                    className="h-11 px-4 rounded-xl bg-white text-rose-800 text-[0.9375rem] font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition cursor-pointer"
                   >
                     <LogOut size={18} /> ออกงาน
                   </button>
@@ -1583,14 +1584,14 @@ export default function RiderPage() {
               ) : (
                 <div className="bg-slate-100 rounded-2xl py-3 pr-3 pl-3.5 flex items-center gap-3">
                   <div className="flex-1">
-                    <div className="flex items-center gap-1.5 text-[13px] font-bold text-slate-600">
+                    <div className="flex items-center gap-1.5 text-[0.8125rem] font-bold text-slate-600">
                       <span className="w-2 h-2 rounded-full bg-slate-400" /> ยังไม่ได้เข้างาน
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => { setIsMenuOpen(false); setCameraAction("in"); setShowCameraModal(true); }}
-                    className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[15px] font-bold flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                    className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[0.9375rem] font-bold flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
                   >
                     <Clock size={18} /> เข้างาน
                   </button>
@@ -1601,7 +1602,7 @@ export default function RiderPage() {
             <nav aria-label="เมนู" className="flex-1 overflow-y-auto px-4 py-4.5 flex flex-col gap-4.5">
               {(currentUserRole === "admin" || currentUserRole === "superadmin") && (
                 <div className="flex flex-col gap-2">
-                  <span className="text-[13px] font-bold text-slate-600 px-1.5">แอดมิน</span>
+                  <span className="text-[0.8125rem] font-bold text-slate-600 px-1.5">แอดมิน</span>
                   <div className="bg-white rounded-[18px] overflow-hidden shadow-sm">
                     <DrawerItem href="/home" icon={<Store size={20} />} tint="bg-rose-100 text-rose-700" label="กลับหน้าเลือกสาขา" />
                   </div>
@@ -1609,7 +1610,7 @@ export default function RiderPage() {
               )}
 
               <div className="flex flex-col gap-2">
-                <span className="text-[13px] font-bold text-slate-600 px-1.5">งานของฉัน</span>
+                <span className="text-[0.8125rem] font-bold text-slate-600 px-1.5">งานของฉัน</span>
                 <div className="bg-white rounded-[18px] overflow-hidden shadow-sm divide-y divide-slate-100">
                   <DrawerItem
                     onClick={() => { setIsMenuOpen(false); setShowDashboard(true); }}
@@ -1622,7 +1623,7 @@ export default function RiderPage() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <span className="text-[13px] font-bold text-slate-600 px-1.5">แผนที่</span>
+                <span className="text-[0.8125rem] font-bold text-slate-600 px-1.5">แผนที่</span>
                 <div className="bg-white rounded-[18px] overflow-hidden shadow-sm divide-y divide-slate-100">
                   <DrawerItem
                     onClick={() => { setIsMenuOpen(false); setShowRiderMap(true); }}
@@ -1638,6 +1639,13 @@ export default function RiderPage() {
                     label="เพิ่มหมุดที่อยู่"
                     sub="ปักหมุดใหม่ หรืออัปเดตหมุดเดิม"
                   />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <span className="text-[0.8125rem] font-bold text-slate-600 px-1.5">ขนาดตัวอักษร</span>
+                <div className="bg-white rounded-[18px] overflow-hidden shadow-sm">
+                  <RiderFontScalePicker />
                 </div>
               </div>
             </nav>
@@ -1674,11 +1682,11 @@ export default function RiderPage() {
             <div className="p-5 space-y-5 overflow-y-auto hide-scrollbar bg-slate-50/50">
               <div className="flex justify-between items-end border-b border-slate-200 pb-4">
                 <div>
-                  <div className="text-[10px] font-black text-slate-400 mb-1 tracking-wider uppercase">เลขที่ออเดอร์</div>
+                  <div className="text-[0.75rem] font-black text-slate-400 mb-1 tracking-wider uppercase">เลขที่ออเดอร์</div>
                   <div className="text-2xl font-black text-slate-800 tracking-tighter">{selectedViewOrder.order_number}</div>
                 </div>
                 <div className="text-right mb-1">
-                  <span className={`text-[9px] font-black px-2.5 py-1 rounded-md border shadow-sm ${getRiderStatusDisplay(selectedViewOrder.status).color}`}>
+                  <span className={`text-[0.75rem] font-black px-2.5 py-1 rounded-md border shadow-sm ${getRiderStatusDisplay(selectedViewOrder.status).color}`}>
                     {selectedViewOrder.status}
                   </span>
                 </div>
@@ -1689,13 +1697,13 @@ export default function RiderPage() {
                   <span className="w-9 h-9 shrink-0 rounded-[10px] bg-sky-600 text-white flex items-center justify-center">
                     <CupSoda size={20} />
                   </span>
-                  <span className="text-[17px] font-extrabold">ออเดอร์นี้มีน้ำ อย่าลืมหยิบ!</span>
+                  <span className="text-[1.0625rem] font-extrabold">ออเดอร์นี้มีน้ำ อย่าลืมหยิบ!</span>
                 </div>
               )}
 
               {(currentUserRole === 'admin' || currentUserRole === 'superadmin') && (selectedViewOrder as RiderOrder & { contact_link?: string }).contact_link && (
                 <div className="space-y-2">
-                  <div className="text-[10px] font-black text-blue-600 uppercase tracking-wider flex items-center">
+                  <div className="text-[0.75rem] font-black text-blue-600 uppercase tracking-wider flex items-center">
                     <Lock size={12} className="mr-1.5" /> ช่องทางติดต่อลูกค้า (ลับ)
                   </div>
                   
@@ -1713,7 +1721,7 @@ export default function RiderPage() {
                           </div>
                         )}
                         {!isRevealed && (
-                          <button onClick={() => { const pin = window.prompt("กรุณาใส่รหัส PIN (ค่าเริ่มต้น: 9999):"); if (pin === "9999") setShowContactInfo(true); else if (pin) alert("รหัสผ่านไม่ถูกต้อง ❌"); }} className="ml-3 px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-500 hover:text-white rounded-lg text-[10px] font-black transition-colors shrink-0 shadow-sm cursor-pointer">
+                          <button onClick={() => { const pin = window.prompt("กรุณาใส่รหัส PIN (ค่าเริ่มต้น: 9999):"); if (pin === "9999") setShowContactInfo(true); else if (pin) alert("รหัสผ่านไม่ถูกต้อง ❌"); }} className="ml-3 px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-500 hover:text-white rounded-lg text-[0.75rem] font-black transition-colors shrink-0 shadow-sm cursor-pointer">
                             ปลดล็อก
                           </button>
                         )}
@@ -1725,7 +1733,7 @@ export default function RiderPage() {
 
               {selectedViewOrder.address && (
                 <div className="space-y-2">
-                  <div className="text-[10px] font-black text-slate-500 uppercase tracking-wider">สถานที่จัดส่ง</div>
+                  <div className="text-[0.75rem] font-black text-slate-500 uppercase tracking-wider">สถานที่จัดส่ง</div>
                   <div className="flex items-start text-xs text-red-700 bg-red-50 p-4 rounded-xl border border-red-100 font-bold shadow-inner">
                     <MapIcon size={16} className="mr-2 mt-0.5 text-red-500 shrink-0" />
                     <span className="leading-relaxed break-all">
@@ -1741,7 +1749,7 @@ export default function RiderPage() {
 
               {selectedViewOrder.menu && (
                 <div className="space-y-2">
-                  <div className="text-[10px] font-black text-slate-500 uppercase tracking-wider">รายการที่สั่ง</div>
+                  <div className="text-[0.75rem] font-black text-slate-500 uppercase tracking-wider">รายการที่สั่ง</div>
                   <div className="p-4 bg-white rounded-xl border border-slate-200 text-base sm:text-lg text-slate-700 font-bold whitespace-pre-line leading-relaxed shadow-sm">
                     {selectedViewOrder.menu}
                   </div>
@@ -1750,7 +1758,7 @@ export default function RiderPage() {
 
               {selectedViewOrder.details && (
                 <div className="space-y-2">
-                  <div className="text-[10px] font-black text-slate-500 uppercase tracking-wider">หมายเหตุ (Note)</div>
+                  <div className="text-[0.75rem] font-black text-slate-500 uppercase tracking-wider">หมายเหตุ (Note)</div>
                   <div className="p-4 bg-amber-50 rounded-xl border border-amber-100 text-base sm:text-lg text-amber-800 font-medium whitespace-pre-line leading-relaxed shadow-inner">
                     {selectedViewOrder.details}
                   </div>
@@ -1759,7 +1767,7 @@ export default function RiderPage() {
 
               {selectedViewOrder.image_url && (
                 <div className="space-y-2">
-                  <div className="text-[10px] font-black text-slate-500 uppercase tracking-wider flex items-center">
+                  <div className="text-[0.75rem] font-black text-slate-500 uppercase tracking-wider flex items-center">
                     <ImageIcon size={12} className="mr-1.5" /> รูปภาพแนบ
                   </div>
                   <div className="flex flex-col gap-2">
@@ -1785,7 +1793,7 @@ export default function RiderPage() {
                 )}
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 font-medium">การชำระเงิน:</span>
-                  <span className={`font-black text-[9px] uppercase px-2 py-1 rounded border ${selectedViewOrder.payment_method === "โอน" ? "bg-blue-50 border-blue-200 text-blue-600" : "bg-emerald-50 border-emerald-200 text-emerald-600"}`}>
+                  <span className={`font-black text-[0.75rem] uppercase px-2 py-1 rounded border ${selectedViewOrder.payment_method === "โอน" ? "bg-blue-50 border-blue-200 text-blue-600" : "bg-emerald-50 border-emerald-200 text-emerald-600"}`}>
                     {selectedViewOrder.payment_method || "เงินสด"}
                   </span>
                 </div>
@@ -1808,7 +1816,7 @@ export default function RiderPage() {
           onClick={() => { setImageGallery(null); setImgScale(1); }}
         >
           <div className="absolute top-0 left-0 right-0 p-4 flex justify-between items-center z-50 text-white pointer-events-none">
-            <span className="font-bold text-[10px] bg-white/10 backdrop-blur-md px-2.5 py-1 rounded-full shadow-sm border border-white/10">แตะเพื่อซูม / ปัดซ้ายขวา</span>
+            <span className="font-bold text-[0.75rem] bg-white/10 backdrop-blur-md px-2.5 py-1 rounded-full shadow-sm border border-white/10">แตะเพื่อซูม / ปัดซ้ายขวา</span>
             <button type="button" onClick={() => { setImageGallery(null); setImgScale(1); }} className="p-2 bg-white/10 hover:bg-white/20 rounded-full transition-colors active:scale-90 pointer-events-auto cursor-pointer">
               <X size={18} strokeWidth={2.5} />
             </button>
@@ -1980,7 +1988,7 @@ function DrawerItem({ icon, tint, label, sub, onClick, href }: {
       <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${tint}`}>{icon}</span>
       <span className="flex-1 min-w-0 text-left">
         <span className="block text-base font-semibold text-slate-900">{label}</span>
-        {sub && <span className="block text-[13px] text-slate-600 leading-snug">{sub}</span>}
+        {sub && <span className="block text-[0.8125rem] text-slate-600 leading-snug">{sub}</span>}
       </span>
       <ChevronRight size={18} className="text-slate-400 shrink-0" />
     </>

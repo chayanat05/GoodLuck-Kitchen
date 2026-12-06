@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Toaster } from 'sonner';
 import SessionWatcher from "@/components/SessionWatcher";
+import { RIDER_FONT_INIT_SCRIPT } from "@/components/rider/riderFontScaleShared";
 
 // 🌟 1. ตั้งค่า Viewport (เพิ่มคำสั่งล็อคการซูมหน้าจอ เพื่อให้ความรู้สึกเหมือน Native App)
 export const viewport: Viewport = {
@@ -36,8 +37,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="th">
+    <html lang="th" suppressHydrationWarning>
       <body className="bg-slate-50 font-sans">
+        {/* หน้าไรเดอร์: ตั้งขนาดตัวอักษรก่อนแสดงผล กันตัวหนังสือกระโดด (หน้าอื่นสคริปต์นี้ไม่ทำอะไร) */}
+        <script dangerouslySetInnerHTML={{ __html: RIDER_FONT_INIT_SCRIPT }} />
 
       {/* 🌟 2. วางยามเฝ้าระวังเซสชั่นไว้ใน Body */}
         <SessionWatcher />

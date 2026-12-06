@@ -100,17 +100,17 @@ export default function DashboardView({ riderName, onBack, activeOrdersCount, al
             <div className="min-w-0 flex-1">
               <div className="text-xl font-black truncate">{riderName}</div>
               {s?.working ? (
-                <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-400/25 px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-emerald-300/50">
+                <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-400/25 px-2.5 py-0.5 text-[0.75rem] font-bold ring-1 ring-emerald-300/50">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" /> กำลังทำงาน · เข้างาน {timeOf(s.working.checkIn)} น.
                 </span>
               ) : (
-                <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">
+                <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[0.75rem] font-bold">
                   <span className="w-1.5 h-1.5 rounded-full bg-white/60" /> ไม่ได้อยู่ในกะ
                 </span>
               )}
             </div>
             <div className="text-center rounded-2xl bg-white/15 px-3 py-2 ring-1 ring-white/20">
-              <div className="text-[10px] font-bold text-white/75">งานค้าง</div>
+              <div className="text-[0.75rem] font-bold text-white/75">งานค้าง</div>
               <div className="text-xl font-black leading-tight">{activeOrdersCount}</div>
             </div>
           </div>
@@ -120,7 +120,7 @@ export default function DashboardView({ riderName, onBack, activeOrdersCount, al
               <button
                 key={r.id}
                 onClick={() => { dash.setRange(r.id); setShowCount(50); }}
-                className={`flex-1 rounded-xl py-2 text-[11px] sm:text-xs font-black transition cursor-pointer ${
+                className={`flex-1 rounded-xl py-2 text-[0.75rem] sm:text-xs font-black transition cursor-pointer ${
                   dash.range === r.id ? 'bg-white text-indigo-700 shadow' : 'text-white/80 hover:bg-white/10'
                 }`}
               >
@@ -174,7 +174,7 @@ export default function DashboardView({ riderName, onBack, activeOrdersCount, al
                   <div className="w-11 h-11 shrink-0 rounded-2xl bg-white/25 flex items-center justify-center"><Coins size={22} /></div>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-black">รายได้ที่ยังไม่ได้รับ</div>
-                    <div className="text-[11px] font-semibold text-white/85">{s.unpaid.count} กะที่ร้านยังไม่ได้จ่าย · แตะดูประวัติสลิป</div>
+                    <div className="text-[0.75rem] font-semibold text-white/85">{s.unpaid.count} กะที่ร้านยังไม่ได้จ่าย · แตะดูประวัติสลิป</div>
                   </div>
                   <div className="text-right">
                     <div className="text-2xl font-black tabular-nums">{baht(s.unpaid.total)}</div>
@@ -191,7 +191,7 @@ export default function DashboardView({ riderName, onBack, activeOrdersCount, al
             <section>
               <div className="flex items-center justify-between px-1 mb-2">
                 <h2 className="text-sm font-black text-slate-800">ออเดอร์ที่ส่งสำเร็จ · {rangeLabel}</h2>
-                <span className="text-[11px] font-bold text-slate-400">{s.orders.length.toLocaleString('th-TH')} รายการ</span>
+                <span className="text-[0.75rem] font-bold text-slate-400">{s.orders.length.toLocaleString('th-TH')} รายการ</span>
               </div>
               {s.orders.length === 0 ? (
                 <div className="flex flex-col items-center rounded-3xl bg-white py-12 text-slate-400">
@@ -209,17 +209,17 @@ export default function DashboardView({ riderName, onBack, activeOrdersCount, al
                         onClick={() => openOrder(o.id)}
                         className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-indigo-50/50 active:bg-indigo-50 transition cursor-pointer"
                       >
-                        <span className="w-8 h-8 shrink-0 rounded-full bg-slate-100 text-slate-500 text-[11px] font-black flex items-center justify-center">
+                        <span className="w-8 h-8 shrink-0 rounded-full bg-slate-100 text-slate-500 text-[0.75rem] font-black flex items-center justify-center">
                           {loadingOrderId === o.id ? <Loader2 size={14} className="animate-spin" /> : s.orders.length - i}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="font-black text-slate-800 text-sm truncate">{o.order_number}</div>
-                          <div className="text-[11px] font-semibold text-slate-400">
+                          <div className="text-[0.75rem] font-semibold text-slate-400">
                             {dash.range !== 'today' && dash.range !== 'yesterday' && dash.range !== 'date' && `${shortDate(new Date(when))} · `}
                             ส่งเสร็จ {timeOf(when)} น.
                           </div>
                         </div>
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black ${chip.cls}`}>
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.75rem] font-black ${chip.cls}`}>
                           {chip.icon} {chip.label}
                         </span>
                         <span className="w-14 text-right text-sm font-black text-slate-900 tabular-nums">{baht(Number(o.total_price) || 0)}</span>
@@ -280,7 +280,7 @@ function EarningsHero({ s, rangeLabel }: { s: Summary; rangeLabel: string }) {
       <div className="relative">
         <div className="flex items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-sm font-bold text-white/85"><Wallet size={16} /> รายได้ {rangeLabel}</p>
-          {hasShift && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-black ${status.c}`}>{status.t}</span>}
+          {hasShift && <span className={`rounded-full px-2.5 py-0.5 text-[0.75rem] font-black ${status.c}`}>{status.t}</span>}
         </div>
         <div className="mt-2 text-5xl font-black tracking-tight tabular-nums drop-shadow-sm">{baht(p.total)}</div>
         {!hasShift ? (
@@ -294,12 +294,12 @@ function EarningsHero({ s, rangeLabel }: { s: Summary; rangeLabel: string }) {
               <Piece label="หักเงินเก็บ" value={`−${baht(p.savings)}`} />
             </div>
             {adjusted && (
-              <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-white/85">
+              <p className="mt-2 flex items-center gap-1 text-[0.75rem] font-semibold text-white/85">
                 <AlertCircle size={12} /> ร้านปรับยอดจ่ายจริงเอง ยอดรวมจึงไม่เท่ากับผลบวกข้างบน
               </p>
             )}
             {s.working && (
-              <p className="mt-2 text-[11px] font-semibold text-white/80">* ยอดระหว่างกะ อัปเดตทุก 30 วินาที ยอดจริงขึ้นกับร้านกดจ่าย</p>
+              <p className="mt-2 text-[0.75rem] font-semibold text-white/80">* ยอดระหว่างกะ อัปเดตทุก 30 วินาที ยอดจริงขึ้นกับร้านกดจ่าย</p>
             )}
           </>
         )}
@@ -311,9 +311,9 @@ function EarningsHero({ s, rangeLabel }: { s: Summary; rangeLabel: string }) {
 function Piece({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-2xl bg-white/15 px-3 py-2 ring-1 ring-white/20 min-w-0">
-      <div className="text-[11px] font-semibold text-white/80 truncate">{label}</div>
+      <div className="text-[0.75rem] font-semibold text-white/80 truncate">{label}</div>
       <div className="text-base font-black tabular-nums">{value}</div>
-      {sub && <div className="text-[10px] font-semibold text-white/70">{sub}</div>}
+      {sub && <div className="text-[0.75rem] font-semibold text-white/70">{sub}</div>}
     </div>
   );
 }
@@ -337,7 +337,7 @@ function GasProgress({ count, tiers }: { count: number; tiers: readonly GasTier[
           ) : (
             <p className="text-sm font-black text-slate-800">ได้ค่าน้ำมันขั้นสูงสุดแล้ว 🎉</p>
           )}
-          <p className="text-[11px] font-semibold text-slate-400">ตอนนี้ {count} ออเดอร์ · ได้ {baht(current)}</p>
+          <p className="text-[0.75rem] font-semibold text-slate-400">ตอนนี้ {count} ออเดอร์ · ได้ {baht(current)}</p>
         </div>
       </div>
       <div className="mt-3 h-2.5 rounded-full bg-amber-100 overflow-hidden">
@@ -351,9 +351,9 @@ function Tile({ icon, tint, label, value, unit, small }: { icon: ReactNode; tint
   return (
     <div className="rounded-3xl bg-white p-3 shadow-[0_4px_24px_-8px_rgba(79,70,229,0.15)] min-w-0">
       <div className={`w-8 h-8 rounded-xl bg-linear-to-br ${tint} text-white flex items-center justify-center mb-2`}>{icon}</div>
-      <div className="text-[11px] font-bold text-slate-500">{label}</div>
+      <div className="text-[0.75rem] font-bold text-slate-500">{label}</div>
       <div className={`${small ? 'text-sm' : 'text-xl'} font-black text-slate-900 tabular-nums leading-tight`}>{value}</div>
-      {unit && <div className="text-[10px] font-semibold text-slate-400">{unit}</div>}
+      {unit && <div className="text-[0.75rem] font-semibold text-slate-400">{unit}</div>}
     </div>
   );
 }
@@ -366,11 +366,11 @@ function CashCard({ cash, rangeLabel }: { cash: Summary['cash']; rangeLabel: str
         <div className="w-10 h-10 shrink-0 rounded-2xl bg-linear-to-br from-rose-500 to-pink-600 text-white flex items-center justify-center"><Banknote size={18} /></div>
         <div className="flex-1">
           <h2 className="text-sm font-black text-slate-800">เงินสดที่ต้องส่งร้าน</h2>
-          <p className="text-[11px] font-semibold text-slate-400">เก็บจากลูกค้า {rangeLabel} {baht(cash.total)}</p>
+          <p className="text-[0.75rem] font-semibold text-slate-400">เก็บจากลูกค้า {rangeLabel} {baht(cash.total)}</p>
         </div>
         <div className="text-right">
           <div className={`text-2xl font-black tabular-nums ${cash.pending > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{baht(cash.pending)}</div>
-          <div className="text-[10px] font-bold text-slate-400">{cash.pending > 0 ? 'ยังค้างส่ง' : cash.total > 0 ? 'ส่งครบแล้ว ✓' : ''}</div>
+          <div className="text-[0.75rem] font-bold text-slate-400">{cash.pending > 0 ? 'ยังค้างส่ง' : cash.total > 0 ? 'ส่งครบแล้ว ✓' : ''}</div>
         </div>
       </div>
       {cash.total > 0 && (
@@ -378,7 +378,7 @@ function CashCard({ cash, rangeLabel }: { cash: Summary['cash']; rangeLabel: str
           <div className="mt-3 h-2 rounded-full bg-rose-100 overflow-hidden">
             <div className="h-full rounded-full bg-linear-to-r from-emerald-400 to-teal-500" style={{ width: `${pct}%` }} />
           </div>
-          <p className="mt-1.5 text-[11px] font-semibold text-slate-500">ร้านรับแล้ว {baht(cash.handed)}</p>
+          <p className="mt-1.5 text-[0.75rem] font-semibold text-slate-500">ร้านรับแล้ว {baht(cash.handed)}</p>
         </>
       )}
     </section>
@@ -412,7 +412,7 @@ function CycleCard({ dash, onHistory }: { dash: Dash; onHistory: () => void }) {
         <div className="flex-1 text-center">
           <h2 className="text-sm font-black text-slate-800">{c?.isCurrent ? 'รอบบิลเดือนนี้' : 'รอบบิลย้อนหลัง'}</h2>
           {c && lastDay && (
-            <p className="text-[11px] font-bold text-indigo-500">
+            <p className="text-[0.75rem] font-bold text-indigo-500">
               {shortDate(c.start)} – {lastDay.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })}
             </p>
           )}
@@ -433,16 +433,16 @@ function CycleCard({ dash, onHistory }: { dash: Dash; onHistory: () => void }) {
         <div className="p-4 space-y-3">
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-2xl bg-slate-50 p-2.5 text-center">
-              <div className="text-[10px] font-bold text-slate-500">เข้างาน</div>
+              <div className="text-[0.75rem] font-bold text-slate-500">เข้างาน</div>
               <div className="text-lg font-black text-slate-900 tabular-nums">{c.workDays} <span className="text-xs">วัน</span></div>
-              {c.shifts > c.workDays && <div className="text-[10px] font-semibold text-violet-600">{c.shifts} กะ (มีควบกะ)</div>}
+              {c.shifts > c.workDays && <div className="text-[0.75rem] font-semibold text-violet-600">{c.shifts} กะ (มีควบกะ)</div>}
             </div>
             <div className="rounded-2xl bg-amber-50 p-2.5 text-center">
-              <div className="text-[10px] font-bold text-amber-700 flex items-center justify-center gap-1"><Trophy size={11} /> โบนัสสะสม</div>
+              <div className="text-[0.75rem] font-bold text-amber-700 flex items-center justify-center gap-1"><Trophy size={11} /> โบนัสสะสม</div>
               <div className="text-lg font-black text-slate-900 tabular-nums">{baht(c.bonus)}</div>
             </div>
             <div className="rounded-2xl bg-indigo-50 p-2.5 text-center">
-              <div className="text-[10px] font-bold text-indigo-700 flex items-center justify-center gap-1"><PiggyBank size={11} /> เงินเก็บสะสม</div>
+              <div className="text-[0.75rem] font-bold text-indigo-700 flex items-center justify-center gap-1"><PiggyBank size={11} /> เงินเก็บสะสม</div>
               <div className="text-lg font-black text-slate-900 tabular-nums">{baht(c.savings)}</div>
             </div>
           </div>
@@ -464,7 +464,7 @@ function CycleCard({ dash, onHistory }: { dash: Dash; onHistory: () => void }) {
 
           {open && (
             <div className="space-y-2">
-              <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-500 leading-relaxed">
+              <p className="rounded-xl bg-slate-50 px-3 py-2 text-[0.75rem] font-semibold text-slate-500 leading-relaxed">
                 ร้านหักเงินเก็บวันละ {baht(c.defaultSavings)} (วันที่ควบกะหักครั้งเดียว) · วันที่ร้านจ่ายแล้วแสดงตามยอดที่ร้านบันทึก
                 · ถ้าตัวเลขไม่ตรงกับที่ทำงานจริง แจ้งแอดมินพร้อมวันที่ได้เลย
               </p>
@@ -480,29 +480,29 @@ function CycleCard({ dash, onHistory }: { dash: Dash; onHistory: () => void }) {
                           <span className="text-xs font-black text-slate-800">
                             {new Date(record.check_in).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' })}
                           </span>
-                          {pay.extraShift && <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-black text-violet-700">กะควบ</span>}
+                          {pay.extraShift && <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[0.75rem] font-black text-violet-700">กะควบ</span>}
                         </div>
-                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${st.c}`}>{st.t}</span>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[0.75rem] font-black ${st.c}`}>{st.t}</span>
                       </div>
-                      <div className="mt-1 text-[11px] font-semibold text-slate-500">
+                      <div className="mt-1 text-[0.75rem] font-semibold text-slate-500">
                         เข้า {timeOf(record.check_in)} – ออก {record.check_out ? timeOf(record.check_out) : '…'} น. · {fmtMinutes(pay.minutes)} · {pay.orders} ออเดอร์
                       </div>
                       <div className="mt-2 grid grid-cols-4 gap-1 text-center">
                         <div className="rounded-lg bg-slate-50 py-1">
-                          <div className="text-[9px] font-bold text-slate-400">ค่าแรง+น้ำมัน</div>
-                          <div className="text-[11px] font-black text-slate-700 tabular-nums">{baht(pay.basePay + pay.gas)}</div>
+                          <div className="text-[0.75rem] font-bold text-slate-400">ค่าแรง+น้ำมัน</div>
+                          <div className="text-[0.75rem] font-black text-slate-700 tabular-nums">{baht(pay.basePay + pay.gas)}</div>
                         </div>
                         <div className="rounded-lg bg-amber-50 py-1">
-                          <div className="text-[9px] font-bold text-amber-700">โบนัส</div>
-                          <div className="text-[11px] font-black text-slate-700 tabular-nums">+{baht(pay.bonus)}</div>
+                          <div className="text-[0.75rem] font-bold text-amber-700">โบนัส</div>
+                          <div className="text-[0.75rem] font-black text-slate-700 tabular-nums">+{baht(pay.bonus)}</div>
                         </div>
                         <div className="rounded-lg bg-indigo-50 py-1">
-                          <div className="text-[9px] font-bold text-indigo-700">หักเก็บ</div>
-                          <div className="text-[11px] font-black text-slate-700 tabular-nums">−{baht(pay.savings)}</div>
+                          <div className="text-[0.75rem] font-bold text-indigo-700">หักเก็บ</div>
+                          <div className="text-[0.75rem] font-black text-slate-700 tabular-nums">−{baht(pay.savings)}</div>
                         </div>
                         <div className="rounded-lg bg-emerald-50 py-1">
-                          <div className="text-[9px] font-bold text-emerald-700">ได้รับ</div>
-                          <div className="text-[11px] font-black text-slate-900 tabular-nums">{baht(pay.total)}</div>
+                          <div className="text-[0.75rem] font-bold text-emerald-700">ได้รับ</div>
+                          <div className="text-[0.75rem] font-black text-slate-900 tabular-nums">{baht(pay.total)}</div>
                         </div>
                       </div>
                     </div>
@@ -511,9 +511,9 @@ function CycleCard({ dash, onHistory }: { dash: Dash; onHistory: () => void }) {
               )}
               {c.days.length > 0 && (
                 <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-900 p-3 text-center text-white">
-                  <div><div className="text-[10px] font-bold text-white/60">รวมโบนัส</div><div className="text-sm font-black tabular-nums">{baht(c.bonus)}</div></div>
-                  <div><div className="text-[10px] font-bold text-white/60">รวมหักเก็บ</div><div className="text-sm font-black tabular-nums">{baht(c.savings)}</div></div>
-                  <div><div className="text-[10px] font-bold text-white/60">รวมรายวัน</div><div className="text-sm font-black tabular-nums">{baht(c.total)}</div></div>
+                  <div><div className="text-[0.75rem] font-bold text-white/60">รวมโบนัส</div><div className="text-sm font-black tabular-nums">{baht(c.bonus)}</div></div>
+                  <div><div className="text-[0.75rem] font-bold text-white/60">รวมหักเก็บ</div><div className="text-sm font-black tabular-nums">{baht(c.savings)}</div></div>
+                  <div><div className="text-[0.75rem] font-bold text-white/60">รวมรายวัน</div><div className="text-sm font-black tabular-nums">{baht(c.total)}</div></div>
                 </div>
               )}
             </div>
@@ -556,43 +556,43 @@ function OrderModal({ order, onClose, onImages }: { order: Order; onClose: () =>
       <div className="p-5 space-y-4 overflow-y-auto hide-scrollbar">
         <div className="flex items-end justify-between">
           <div>
-            <div className="text-[11px] font-bold text-slate-400">
+            <div className="text-[0.75rem] font-bold text-slate-400">
               {new Date(order.created_at).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })}
             </div>
             <div className="text-3xl font-black text-slate-900 tracking-tight">{order.order_number}</div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-black text-emerald-700">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[0.75rem] font-black text-emerald-700">
             <CheckCircle2 size={12} /> {order.status}
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl bg-white p-3">
-            <div className="text-[11px] font-bold text-slate-400">ยอดเรียกเก็บ</div>
+            <div className="text-[0.75rem] font-bold text-slate-400">ยอดเรียกเก็บ</div>
             <div className="text-xl font-black text-indigo-600 tabular-nums">{baht(Number(order.total_price) || 0)}</div>
-            {!!order.delivery_fee && <div className="text-[10px] font-semibold text-slate-400">รวมค่าส่ง {baht(order.delivery_fee)}</div>}
+            {!!order.delivery_fee && <div className="text-[0.75rem] font-semibold text-slate-400">รวมค่าส่ง {baht(order.delivery_fee)}</div>}
           </div>
           <div className="rounded-2xl bg-white p-3">
-            <div className="text-[11px] font-bold text-slate-400">ชำระเงิน</div>
+            <div className="text-[0.75rem] font-bold text-slate-400">ชำระเงิน</div>
             <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black ${chip.cls}`}>{chip.icon} {chip.label}</span>
           </div>
         </div>
 
         {order.menu && (
           <div>
-            <div className="text-[11px] font-black text-slate-400 mb-1">รายการเมนู</div>
+            <div className="text-[0.75rem] font-black text-slate-400 mb-1">รายการเมนู</div>
             <div className="rounded-2xl bg-white p-3 text-sm font-bold text-slate-800 whitespace-pre-line leading-relaxed">{order.menu}</div>
           </div>
         )}
         {order.details && (
           <div>
-            <div className="text-[11px] font-black text-slate-400 mb-1">รายละเอียดเพิ่มเติม</div>
+            <div className="text-[0.75rem] font-black text-slate-400 mb-1">รายละเอียดเพิ่มเติม</div>
             <div className="rounded-2xl bg-white p-3 text-sm text-slate-600 whitespace-pre-line leading-relaxed">{order.details}</div>
           </div>
         )}
         {order.address && (
           <div>
-            <div className="text-[11px] font-black text-slate-400 mb-1">สถานที่จัดส่ง</div>
+            <div className="text-[0.75rem] font-black text-slate-400 mb-1">สถานที่จัดส่ง</div>
             <div className="rounded-2xl bg-rose-50 p-3 text-sm font-bold text-slate-800 flex gap-2">
               <MapPinned size={16} className="text-rose-500 shrink-0 mt-0.5" /> {order.address}
             </div>
@@ -601,7 +601,7 @@ function OrderModal({ order, onClose, onImages }: { order: Order; onClose: () =>
         {[{ label: 'รูปภาพแนบ', urls: imgs }, { label: 'สลิปโอนเงิน', urls: slips }].map(({ label, urls }) =>
           urls.length ? (
             <div key={label}>
-              <div className="text-[11px] font-black text-slate-400 mb-1 flex items-center gap-1"><ImageIcon size={12} /> {label}</div>
+              <div className="text-[0.75rem] font-black text-slate-400 mb-1 flex items-center gap-1"><ImageIcon size={12} /> {label}</div>
               <div className="grid grid-cols-2 gap-2">
                 {urls.map((u, i) => (
                   <button key={i} onClick={() => onImages(urls, i)} className="relative h-28 rounded-2xl overflow-hidden ring-1 ring-slate-200 cursor-pointer active:scale-95 transition">
@@ -666,14 +666,14 @@ function HistoryModal({
               <>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="rounded-2xl bg-linear-to-br from-amber-400 to-orange-500 p-3 text-white">
-                    <div className="text-[11px] font-bold text-white/85">ยังไม่ได้รับ</div>
+                    <div className="text-[0.75rem] font-bold text-white/85">ยังไม่ได้รับ</div>
                     <div className="text-lg font-black tabular-nums">{baht(unpaid.reduce((a, x) => a + x.pay.total, 0))}</div>
-                    <div className="text-[10px] font-semibold text-white/80">{unpaid.length} กะ</div>
+                    <div className="text-[0.75rem] font-semibold text-white/80">{unpaid.length} กะ</div>
                   </div>
                   <div className="rounded-2xl bg-linear-to-br from-emerald-500 to-teal-500 p-3 text-white">
-                    <div className="text-[11px] font-bold text-white/85">ได้รับแล้ว (60 กะล่าสุด)</div>
+                    <div className="text-[0.75rem] font-bold text-white/85">ได้รับแล้ว (60 กะล่าสุด)</div>
                     <div className="text-lg font-black tabular-nums">{baht(paid.reduce((a, x) => a + x.pay.total, 0))}</div>
-                    <div className="text-[10px] font-semibold text-white/80">{paid.length} กะ</div>
+                    <div className="text-[0.75rem] font-semibold text-white/80">{paid.length} กะ</div>
                   </div>
                 </div>
                 {data.daily.map(({ record, pay }) => (
@@ -683,24 +683,24 @@ function HistoryModal({
                         {new Date(record.check_in).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' })}
                         <span className="font-semibold text-slate-400">{timeOf(record.check_in)} น.</span>
                         {pay.extraShift && (
-                          <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-black text-violet-700">กะควบ</span>
+                          <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[0.75rem] font-black text-violet-700">กะควบ</span>
                         )}
                       </div>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                      <span className={`rounded-full px-2 py-0.5 text-[0.75rem] font-black ${
                         pay.isPaid ? 'bg-emerald-100 text-emerald-700' : pay.isWorking ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-800'
                       }`}>
                         {pay.isPaid ? 'จ่ายแล้ว' : pay.isWorking ? 'กำลังทำงาน' : record.payment_status || 'ค้างจ่าย'}
                       </span>
                     </div>
                     <div className="mt-2 flex items-end justify-between">
-                      <div className="text-[11px] font-semibold text-slate-400 leading-relaxed">
+                      <div className="text-[0.75rem] font-semibold text-slate-400 leading-relaxed">
                         {fmtMinutes(pay.minutes)} · {pay.orders} ออเดอร์
                         <br />ค่าน้ำมัน +{baht(pay.gas)}{pay.bonus > 0 && ` · โบนัส +${baht(pay.bonus)}`} · หักเก็บ −{baht(pay.savings)}
                       </div>
                       <div className={`text-lg font-black tabular-nums ${pay.isPaid ? 'text-emerald-600' : 'text-amber-600'}`}>{baht(pay.total)}</div>
                     </div>
                     {record.payment_slip_url && (
-                      <button onClick={() => onImage(record.payment_slip_url!)} className="mt-2 w-full rounded-xl bg-indigo-50 py-2 text-[11px] font-black text-indigo-600 flex items-center justify-center gap-1.5 hover:bg-indigo-100 cursor-pointer">
+                      <button onClick={() => onImage(record.payment_slip_url!)} className="mt-2 w-full rounded-xl bg-indigo-50 py-2 text-[0.75rem] font-black text-indigo-600 flex items-center justify-center gap-1.5 hover:bg-indigo-100 cursor-pointer">
                         <ImageIcon size={13} /> ดูสลิปโอนเงิน
                       </button>
                     )}
@@ -715,15 +715,15 @@ function HistoryModal({
               <div key={m.id} className="rounded-2xl bg-white p-3.5 border-l-4 border-indigo-500">
                 <div className="flex items-center justify-between">
                   <div className="text-xs font-black text-indigo-700 flex items-center gap-1.5"><Landmark size={14} /> รอบเดือน {m.month_key}</div>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${m.status === 'จ่ายแล้ว' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{m.status}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[0.75rem] font-black ${m.status === 'จ่ายแล้ว' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{m.status}</span>
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-xl bg-amber-50 py-1.5"><div className="text-[10px] font-bold text-amber-700">โบนัส</div><div className="text-xs font-black">{baht(m.total_bonus || 0)}</div></div>
-                  <div className="rounded-xl bg-indigo-50 py-1.5"><div className="text-[10px] font-bold text-indigo-700">เงินเก็บ</div><div className="text-xs font-black">{baht(m.total_savings || 0)}</div></div>
-                  <div className="rounded-xl bg-emerald-50 py-1.5"><div className="text-[10px] font-bold text-emerald-700">สุทธิ</div><div className="text-xs font-black">{baht(m.total_amount || 0)}</div></div>
+                  <div className="rounded-xl bg-amber-50 py-1.5"><div className="text-[0.75rem] font-bold text-amber-700">โบนัส</div><div className="text-xs font-black">{baht(m.total_bonus || 0)}</div></div>
+                  <div className="rounded-xl bg-indigo-50 py-1.5"><div className="text-[0.75rem] font-bold text-indigo-700">เงินเก็บ</div><div className="text-xs font-black">{baht(m.total_savings || 0)}</div></div>
+                  <div className="rounded-xl bg-emerald-50 py-1.5"><div className="text-[0.75rem] font-bold text-emerald-700">สุทธิ</div><div className="text-xs font-black">{baht(m.total_amount || 0)}</div></div>
                 </div>
                 {m.slip_url && (
-                  <button onClick={() => onImage(m.slip_url!)} className="mt-2 w-full rounded-xl bg-indigo-50 py-2 text-[11px] font-black text-indigo-600 flex items-center justify-center gap-1.5 hover:bg-indigo-100 cursor-pointer">
+                  <button onClick={() => onImage(m.slip_url!)} className="mt-2 w-full rounded-xl bg-indigo-50 py-2 text-[0.75rem] font-black text-indigo-600 flex items-center justify-center gap-1.5 hover:bg-indigo-100 cursor-pointer">
                     <ImageIcon size={13} /> ดูสลิปเงินเดือน
                   </button>
                 )}

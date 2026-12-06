@@ -1,5 +1,6 @@
 // /rider/layout.tsx
 import { Viewport } from 'next';
+import { RiderFontScale } from '@/components/rider/RiderFontScale';
 
 // 🌟 เพิ่มก้อนนี้เข้าไป เพื่อให้แถบด้านบนของไรเดอร์เป็นสีเขียว
 export const viewport: Viewport = {
@@ -7,5 +8,11 @@ export const viewport: Viewport = {
 };
 
 export default function RiderLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  return (
+    <>
+      {/* ขนาดตัวอักษรยืดตามจอ + ขนาดที่ไรเดอร์เลือก (ถอดออกเมื่อออกจากหน้าไรเดอร์) */}
+      <RiderFontScale />
+      {children}
+    </>
+  );
 }

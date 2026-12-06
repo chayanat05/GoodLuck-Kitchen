@@ -1,1 +1,9 @@
 @import "tailwindcss";
+
+/* แอปไรเดอร์: ขนาดพื้นฐานยืดตามความกว้างจอ (14.5–17.5px, จอ 390px = 16px)
+   คูณด้วยขนาดที่ไรเดอร์เลือกเอง (--rider-font-scale) — ดู components/rider/RiderFontScale.tsx */
+html.rider-fluid {
+  font-size: calc(clamp(14.5px, 4.1vw, 17.5px) * var(--rider-font-scale, 1));
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}

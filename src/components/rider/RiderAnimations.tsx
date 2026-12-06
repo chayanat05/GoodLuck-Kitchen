@@ -137,7 +137,7 @@ export function TakeJobToast({ orderNumber, onDone }: { orderNumber: string | nu
       </span>
       <span className="flex flex-col">
         <span className="text-base font-bold">รับงาน #{orderNumber} แล้ว!</span>
-        <span className="text-[13px] text-slate-300">ดูได้ที่ &quot;งานของฉัน&quot;</span>
+        <span className="text-[0.8125rem] text-slate-300">ดูได้ที่ &quot;งานของฉัน&quot;</span>
       </span>
       <style jsx global>{`
         .gl-toast { animation: gl-toast 2.6s ease both; }
