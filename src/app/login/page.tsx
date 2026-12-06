@@ -27,7 +27,7 @@ export default function LoginPage() {
         if ('path' in result) {
           router.replace(result.path);
         } else {
-          await supabase.auth.signOut();
+          await supabase.auth.signOut({ scope: "local" });
           setErrorMsg(result.error);
           setIsCheckingAuth(false);
         }
@@ -73,7 +73,7 @@ export default function LoginPage() {
       if ('path' in result) {
         router.push(result.path); // คงสถานะโหลดไว้จนเปลี่ยนหน้า
       } else {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         setErrorMsg(result.error);
         setLoading(false);
       }

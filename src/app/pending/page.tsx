@@ -73,7 +73,7 @@ export default function PendingPage() {
 
   const handleLogout = async () => {
     doneRef.current = true;
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     router.replace('/login');
   };
 

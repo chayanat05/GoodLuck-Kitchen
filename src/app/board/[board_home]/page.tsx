@@ -1480,7 +1480,7 @@ const unlockOrder = (orderId: string) => {
       cancelButtonText: "ยกเลิก",
     }).then(async (result) => {
       if (result.isConfirmed) {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         window.location.href = "/login";
       }
     });
@@ -1575,7 +1575,7 @@ const unlockOrder = (orderId: string) => {
               </button>
               <button 
                 onClick={async () => { 
-                  await supabase.auth.signOut(); 
+                  await supabase.auth.signOut({ scope: "local" }); 
                   window.location.href = '/login'; 
                 }} 
                 className="w-full py-3.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-2xl font-black active:scale-95 transition-all text-sm flex justify-center items-center gap-2 cursor-pointer"

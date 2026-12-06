@@ -31,15 +31,29 @@ export async function uploadMedia(file: File, kind: MediaKind): Promise<string> 
     // เบราว์เซอร์อ่านไฟล์นี้ไม่ได้ (เช่น HEIC บางเครื่อง) → ลองส่งไฟล์เดิม เซิร์ฟเวอร์จะตรวจชนิดไฟล์อีกที
   }
 
+  const send = (token?: string) => {
+    const form = new FormData();
+    form.append("kind", kind);
+    form.append("file", toSend);
+    return fetch("/api/media/upload", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: form,
+    });
+  };
+
   const { data } = await supabase.auth.getSession();
-  const form = new FormData();
-  form.append("kind", kind);
-  form.append("file", toSend);
-  const res = await fetch("/api/media/upload", {
-    method: "POST",
-    headers: data.session ? { Authorization: `Bearer ${data.session.access_token}` } : undefined,
-    body: form,
-  });
+  let res = await send(data.session?.access_token);
+
+  // 401 = token ในเครื่องใช้ไม่ได้แล้ว (เช่น เซสชันถูกปิดจากที่อื่น) → ขอ token ใหม่แล้วลองอีกครั้ง
+  if (res.status === 401 && MEDIA_KINDS[kind].upload !== "anyone") {
+    const { data: fresh, error } = await supabase.auth.refreshSession();
+    if (error || !fresh.session) {
+      throw new Error("เซสชันหมดอายุ กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่");
+    }
+    res = await send(fresh.session.access_token);
+  }
+
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.key) throw new Error(json.error || "อัปโหลดรูปไม่สำเร็จ");
   return json.key as string;

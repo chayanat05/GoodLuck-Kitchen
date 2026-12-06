@@ -898,7 +898,7 @@ export default function RiderPage() {
   const handleLogout = () => {
     showConfirm(
       "ออกจากระบบ?", "คุณต้องการออกจากระบบใช่หรือไม่?",
-      async () => { await supabase.auth.signOut(); window.location.href = "/login"; }, "ออกจากระบบ", "ยกเลิก"
+      async () => { await supabase.auth.signOut({ scope: "local" }); window.location.href = "/login"; }, "ออกจากระบบ", "ยกเลิก"
     );
   };
 
@@ -1158,7 +1158,7 @@ export default function RiderPage() {
             </button>
             <button 
               onClick={async () => { 
-                await supabase.auth.signOut(); 
+                await supabase.auth.signOut({ scope: "local" }); 
                 window.location.href = '/login'; 
               }} 
               className="w-full py-3.5 bg-white hover:bg-slate-50 text-rose-600 border border-rose-200 rounded-2xl font-black active:scale-95 transition-all text-sm flex justify-center items-center gap-2 shadow-sm"

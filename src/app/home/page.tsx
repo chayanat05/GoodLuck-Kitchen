@@ -167,7 +167,7 @@ export default function BranchSelectorPage() {
   }, [fetchBranchesAndStats]);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     router.push("/login");
   };
 
