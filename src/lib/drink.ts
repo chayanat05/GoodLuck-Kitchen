@@ -52,17 +52,21 @@ export function toDbDrinkWords(w: DrinkWords) {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** คำยาวก่อน เพื่อให้ "น้ำปลา" ถูกตัดทั้งคำ ไม่ใช่เหลือ "ปลา" */
-function buildRe(words: string[], flags: string): RegExp | null {
-  const list = cleanWordList(words).sort((a, b) => b.length - a.length).map(escapeRe);
-  return list.length ? new RegExp(`(${list.join("|")})`, flags) : null;
-}
-
-const cache = new WeakMap<DrinkWords, { drink: RegExp | null; notDrink: RegExp | null }>();
+// วิธีจับคำ: รวมทั้ง 2 รายการเป็น regex เดียว เรียงคำยาวก่อน แล้วไล่จากซ้ายไปขวา
+// ตำแหน่งไหนเข้าได้หลายคำ → คำที่ยาวที่สุดชนะ เช่น
+//   "ชามะนาว" (คำน้ำ) ชนะ "ชาม" (คำยกเว้น) · "น้ำปลา" (คำยกเว้น) ชนะ "น้ำ" (คำน้ำ)
+// คำที่ถูกจับแล้วจะไม่ถูกนับซ้ำ ("ขนมจีน" กิน "นม" ข้างในไปด้วย)
+// คำเดียวกันอยู่ทั้ง 2 รายการ → ถือว่าเป็นน้ำ
+const cache = new WeakMap<DrinkWords, { re: RegExp | null; drinkSet: Set<string> }>();
 function compiled(words: DrinkWords) {
   let c = cache.get(words);
   if (!c) {
-    c = { drink: buildRe(words.drink, "i"), notDrink: buildRe(words.notDrink, "gi") };
+    const drink = cleanWordList(words.drink);
+    const all = cleanWordList([...drink, ...words.notDrink]).sort((a, b) => b.length - a.length);
+    c = {
+      re: all.length ? new RegExp(all.map(escapeRe).join("|"), "gi") : null,
+      drinkSet: new Set(drink.map((w) => w.toLowerCase())),
+    };
     cache.set(words, c);
   }
   return c;
@@ -70,10 +74,10 @@ function compiled(words: DrinkWords) {
 
 /** คืนคำที่ทำให้คิดว่ามีน้ำ (เช่น "ชา") หรือ null ถ้าไม่เจอ */
 export function detectDrink(menu: string | null | undefined, words: DrinkWords = DEFAULT_DRINK_WORDS): string | null {
-  const { drink, notDrink } = compiled(words);
-  if (!drink) return null;
-  let text = String(menu ?? "");
-  if (notDrink) text = text.replace(notDrink, " ");
-  const m = text.match(drink);
-  return m ? m[1] : null;
+  const { re, drinkSet } = compiled(words);
+  if (!re) return null;
+  for (const m of String(menu ?? "").matchAll(re)) {
+    if (drinkSet.has(m[0].toLowerCase())) return m[0];
+  }
+  return null;
 }
