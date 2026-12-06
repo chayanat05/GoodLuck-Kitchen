@@ -151,7 +151,7 @@ export default function SharedGallery({ branchId = null, userName, userRole, onC
           <h2 className="text-xl font-black text-slate-800 flex items-center gap-2">
             <ImagePlus className="text-indigo-500" /> คลังรูปภาพ {branchId ? "ประจำสาขา" : "ส่วนกลาง"}
           </h2>
-          <p className="text-[10px] font-bold text-slate-400 mt-1 uppercase tracking-widest">Share Photos & Announcements</p>
+          <p className="text-[0.75rem] font-bold text-slate-400 mt-1 uppercase tracking-widest">Share Photos & Announcements</p>
         </div>
         <button onClick={onClose} className="p-2 bg-slate-100 hover:bg-rose-100 hover:text-rose-600 rounded-full transition-colors cursor-pointer active:scale-90">
           <X size={20} strokeWidth={2.5} />
@@ -206,12 +206,12 @@ export default function SharedGallery({ branchId = null, userName, userRole, onC
                 <div className="p-3 flex-1 flex flex-col bg-white">
                   <h3 className="text-sm font-black text-slate-800 line-clamp-1 mb-1">{img.title}</h3>
                   <div className="mt-1 mb-3">
-                    <span className="text-[9px] font-black text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 uppercase tracking-widest inline-flex items-center gap-1">
+                    <span className="text-[0.75rem] font-black text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 uppercase tracking-widest inline-flex items-center gap-1">
                       <Tag size={8} /> {img.category}
                     </span>
                   </div>
                   <div className="mt-auto flex justify-between items-end border-t border-slate-50 pt-2">
-                    <span className="text-[9px] font-bold text-slate-400">โดย: {img.uploader_name}</span>
+                    <span className="text-[0.75rem] font-bold text-slate-400">โดย: {img.uploader_name}</span>
                     {(userRole === 'admin' || img.uploader_name === userName) && (
                       <button onClick={() => handleDelete(img.id)} className="text-rose-400 hover:text-white hover:bg-rose-500 p-1.5 rounded-lg transition-colors cursor-pointer active:scale-90">
                         <Trash2 size={12} />
@@ -255,7 +255,7 @@ export default function SharedGallery({ branchId = null, userName, userRole, onC
                         <Camera size={24} /> กล้องสด
                       </button>
                     </div>
-                    <p className="text-[10px] font-bold text-slate-400 mt-2 tracking-widest uppercase">หรือ กด Ctrl+V เพื่อวางรูปภาพ</p>
+                    <p className="text-[0.75rem] font-bold text-slate-400 mt-2 tracking-widest uppercase">หรือ กด Ctrl+V เพื่อวางรูปภาพ</p>
                   </div>
                 )}
                 <input type="file" ref={fileInputRef} onChange={handleFileChange} accept="image/*" className="hidden" />
@@ -263,12 +263,12 @@ export default function SharedGallery({ branchId = null, userName, userRole, onC
               </div>
 
               <div>
-                <label className="block text-[10px] font-black text-slate-500 mb-1.5 uppercase tracking-wide">ชื่อรูปภาพ (ใส่ให้ชัดเจน) *</label>
+                <label className="block text-[0.75rem] font-black text-slate-500 mb-1.5 uppercase tracking-wide">ชื่อรูปภาพ (ใส่ให้ชัดเจน) *</label>
                 <input required type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder="เช่น สภาพร้านกะเช้า, เมนูใหม่..." className="w-full p-4 bg-white border border-slate-200 rounded-2xl outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 text-sm font-black text-slate-800 transition-all shadow-sm" />
               </div>
 
               <div>
-                <label className="block text-[10px] font-black text-slate-500 mb-1.5 uppercase tracking-wide">เลือกหมวดหมู่</label>
+                <label className="block text-[0.75rem] font-black text-slate-500 mb-1.5 uppercase tracking-wide">เลือกหมวดหมู่</label>
                 <select value={selectedCategory} onChange={e => setSelectedCategory(e.target.value)} className="w-full p-4 bg-white border border-slate-200 rounded-2xl outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 text-xs font-bold text-slate-700 transition-all shadow-sm cursor-pointer mb-3">
                   {categories.map((cat, i) => <option key={i} value={cat}>{cat}</option>)}
                   <option value="new">+ เพิ่มหมวดหมู่ใหม่...</option>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import AppStockPanel from "@/components/appAdmin/AppStockPanel";
 import OrderCard, { Order } from "@/components/OrderCard";
 import SharedGallery from "@/components/SharedGallery";
+import { FontScalePicker } from "@/components/fontScale/FontScale";
 import { User as SupabaseUser } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { mediaUrl } from "@/lib/media";
@@ -1565,7 +1566,7 @@ const unlockOrder = (orderId: string) => {
           {/* 🌟 แสดงปุ่มแก้ปัญหาเมื่อโหลดค้างเกิน 6 วินาที */}
           {isLoadTimeout && (
             <div className="mt-8 flex flex-col gap-3 w-full animate-in fade-in duration-500">
-              <p className="text-rose-400 text-[10px] font-bold mb-1">*หากโหลดค้างนาน อาจเปิดแอปผ่าน LINE หรือเซสชั่นมีปัญหา</p>
+              <p className="text-rose-400 text-[0.75rem] font-bold mb-1">*หากโหลดค้างนาน อาจเปิดแอปผ่าน LINE หรือเซสชั่นมีปัญหา</p>
               <button 
                 onClick={() => window.location.reload()} 
                 className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl font-black active:scale-95 transition-all text-sm flex justify-center items-center gap-2 cursor-pointer shadow-lg"
@@ -1912,7 +1913,7 @@ const unlockOrder = (orderId: string) => {
                 </div>
                 <div>
                   <div className="text-l font-black">คลังรูปภาพสาขา</div>
-                  <div className="text-[15px] text-slate-400 font-bold uppercase tracking-widest">
+                  <div className="text-[0.9375rem] text-slate-400 font-bold uppercase tracking-widest">
                     Branch Gallery
                   </div>
                 </div>
@@ -1931,7 +1932,7 @@ const unlockOrder = (orderId: string) => {
                 </div>
                 <div>
                   <div className="text-l font-black">ที่ปักหมุด</div>
-                  <div className="text-[15px] text-slate-400 font-bold uppercase tracking-widest">
+                  <div className="text-[0.9375rem] text-slate-400 font-bold uppercase tracking-widest">
                     ฐานข้อมูลหอพัก
                   </div>
                 </div>
@@ -1993,6 +1994,14 @@ const unlockOrder = (orderId: string) => {
                   </Link>
                 </>
               )}
+
+              <div className="h-px bg-slate-100 my-2"></div>
+              <div className="flex flex-col gap-2">
+                <span className="text-[0.8125rem] font-bold text-slate-500 px-1.5">ขนาดตัวอักษร (เครื่องนี้)</span>
+                <div className="bg-slate-50 rounded-2xl border border-slate-100">
+                  <FontScalePicker app="board" />
+                </div>
+              </div>
             </div>
 
             <div className="p-6 border-t border-slate-100 bg-slate-50">
@@ -2303,7 +2312,7 @@ const unlockOrder = (orderId: string) => {
             >
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[10px] font-black text-slate-400 mb-1 tracking-wide uppercase">
+                  <label className="block text-[0.75rem] font-black text-slate-400 mb-1 tracking-wide uppercase">
                     ออเดอร์ (ร้าน) *
                   </label>
                   <input
@@ -2317,7 +2326,7 @@ const unlockOrder = (orderId: string) => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-black text-slate-400 mb-1 tracking-wide uppercase">
+                  <label className="block text-[0.75rem] font-black text-slate-400 mb-1 tracking-wide uppercase">
                     ประเภทงาน
                   </label>
                   <select
@@ -2337,7 +2346,7 @@ const unlockOrder = (orderId: string) => {
                 <>
                   <div className="grid grid-cols-3 gap-2">
                     <div className="col-span-1">
-                      <label className="block text-[10px] font-black text-slate-400 mb-1 tracking-wide uppercase">
+                      <label className="block text-[0.75rem] font-black text-slate-400 mb-1 tracking-wide uppercase">
                         แหล่งที่มา (เพจ)
                       </label>
                       <select
@@ -2364,7 +2373,7 @@ const unlockOrder = (orderId: string) => {
                       </select>
                     </div>
                     <div className="col-span-2">
-                      <label className="flex text-[10px] font-black text-slate-400 mb-1 tracking-wide uppercase items-center">
+                      <label className="flex text-[0.75rem] font-black text-slate-400 mb-1 tracking-wide uppercase items-center">
                         <Lock size={12} className="mr-1" /> ลิ้งค์ติดต่อ
                         (ซ่อนเป็นความลับ)
                       </label>
@@ -2443,7 +2452,7 @@ const unlockOrder = (orderId: string) => {
                           const newMenuText = newLines.join('\n');
                           setFormData({ ...formData, menu: newMenuText });
                         }}
-                        className={`shrink-0 snap-start text-[10px] font-black px-3 py-1.5 border rounded-lg transition-all active:scale-95 shadow-sm cursor-pointer whitespace-nowrap ${
+                        className={`shrink-0 snap-start text-[0.75rem] font-black px-3 py-1.5 border rounded-lg transition-all active:scale-95 shadow-sm cursor-pointer whitespace-nowrap ${
                           searchKeyword && item.menu_name.toLowerCase().includes(searchKeyword)
                             ? "bg-blue-900 border-blue-500 text-blue-300 ring-1 ring-blue-500/50" 
                             : "bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700"
@@ -2487,7 +2496,7 @@ const unlockOrder = (orderId: string) => {
               </div>
 
               <div className="pt-1">
-                <label className="block text-[10px] font-black text-slate-400 mb-1 tracking-wide uppercase">
+                <label className="block text-[0.75rem] font-black text-slate-400 mb-1 tracking-wide uppercase">
                   แนบรูปภาพ (หลายรูปได้)
                 </label>
                 {(existingImages.length > 0 || imagePreviews.length > 0) && (
@@ -2559,7 +2568,7 @@ const unlockOrder = (orderId: string) => {
                 <div className="space-y-2 pt-2 border-t border-slate-800 mt-2">
                   <div className="grid grid-cols-5 gap-2">
                     <div className="col-span-3">
-                      <label className="block text-[10px] font-black text-slate-400 mb-1 tracking-wide uppercase">
+                      <label className="block text-[0.75rem] font-black text-slate-400 mb-1 tracking-wide uppercase">
                         ค่าอาหาร (บาท)
                       </label>
                       <input
@@ -2574,7 +2583,7 @@ const unlockOrder = (orderId: string) => {
                     </div>
                     
                     <div className="col-span-2">
-                      <label className="block text-[10px] font-black text-slate-400 mb-1 tracking-wide uppercase">
+                      <label className="block text-[0.75rem] font-black text-slate-400 mb-1 tracking-wide uppercase">
                         ช่องทางชำระเงิน
                       </label>
                       <select
@@ -2592,7 +2601,7 @@ const unlockOrder = (orderId: string) => {
                   </div>
 
                   <div className="relative p-3 bg-slate-800/50 border border-slate-700 rounded-2xl shadow-sm">
-                    <label className="text-[10px] font-black text-slate-400 mb-1.5 tracking-wide flex items-center uppercase">
+                    <label className="text-[0.75rem] font-black text-slate-400 mb-1.5 tracking-wide flex items-center uppercase">
                       <Search size={14} className="mr-1.5" /> สถานที่จัดส่ง / ลิงก์แผนที่ *
                     </label>
                     <input
@@ -2651,7 +2660,7 @@ const unlockOrder = (orderId: string) => {
                       <Link
                         href="/dorms"
                         target="_blank"
-                        className="inline-flex items-center gap-1.5 text-[10px] font-black text-blue-400 hover:text-white hover:bg-blue-600 transition-colors uppercase tracking-widest bg-blue-900/30 border border-blue-800 px-3 py-2 rounded-xl active:scale-95 cursor-pointer shadow-sm"
+                        className="inline-flex items-center gap-1.5 text-[0.75rem] font-black text-blue-400 hover:text-white hover:bg-blue-600 transition-colors uppercase tracking-widest bg-blue-900/30 border border-blue-800 px-3 py-2 rounded-xl active:scale-95 cursor-pointer shadow-sm"
                       >
                         <Plus size={12} strokeWidth={3} /> ไปหน้าเพิ่มที่อยู่ใหม่หากยังไม่มีข้อมูลในระบบร้าน
                       </Link>
@@ -2704,7 +2713,7 @@ const unlockOrder = (orderId: string) => {
               </div>
               <div className="flex-1 overflow-y-auto thin-scrollbar p-6 space-y-5">
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between text-slate-400 uppercase tracking-widest text-[10px] font-black">
+                  <div className="flex items-center justify-between text-slate-400 uppercase tracking-widest text-[0.75rem] font-black">
                     <span>เมนูที่เพิ่ม</span>
                     <span>{orderLineItems.length} รายการ</span>
                   </div>
@@ -2720,7 +2729,7 @@ const unlockOrder = (orderId: string) => {
                 </div>
 
                 <div className="p-4 bg-slate-800 border border-slate-700 rounded-3xl">
-                  <div className="text-slate-400 uppercase tracking-wide text-[10px] font-black mb-4">สรุปราคา</div>
+                  <div className="text-slate-400 uppercase tracking-wide text-[0.75rem] font-black mb-4">สรุปราคา</div>
                   <div className="space-y-3 text-sm text-slate-300">
                     <div className="flex justify-between">
                       <span>ค่าอาหาร</span>
@@ -2734,7 +2743,7 @@ const unlockOrder = (orderId: string) => {
                 </div>
 
                 <div className="p-4 bg-slate-800 border border-slate-700 rounded-3xl space-y-3">
-                  <div className="text-slate-400 uppercase tracking-wide text-[10px] font-black">รายละเอียดด่วน</div>
+                  <div className="text-slate-400 uppercase tracking-wide text-[0.75rem] font-black">รายละเอียดด่วน</div>
                   <div className="text-sm text-slate-200 space-y-2">
                     <div className="flex justify-between"><span>ประเภทงาน</span><span>{formData.job_type}</span></div>
                     <div className="flex justify-between"><span>ช่องทางชำระ</span><span>{formData.payment_method}</span></div>
@@ -2866,7 +2875,7 @@ const unlockOrder = (orderId: string) => {
                 (selectedViewOrder as Order & { contact_source?: string })
                   .contact_source && (
                   <div className="space-y-2 mt-2 mb-4">
-                    <div className="text-[10px] font-black text-slate-500 uppercase tracking-wider flex items-center">
+                    <div className="text-[0.75rem] font-black text-slate-500 uppercase tracking-wider flex items-center">
                       <Store size={14} className="mr-1.5 text-blue-500" /> แหล่งที่มา / ร้าน
                     </div>
                     <div className="p-3 bg-slate-100 rounded-xl border border-slate-200 text-base font-black text-slate-800 shadow-sm flex items-center">
@@ -2913,7 +2922,7 @@ const unlockOrder = (orderId: string) => {
                               if (pin === "9999") setShowContactInfo(true);
                               else if (pin) alert("รหัสผ่านไม่ถูกต้อง ❌");
                             }}
-                            className="ml-3 px-3 py-1.5 bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg text-[10px] font-black transition-colors shrink-0 shadow-sm cursor-pointer"
+                            className="ml-3 px-3 py-1.5 bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg text-[0.75rem] font-black transition-colors shrink-0 shadow-sm cursor-pointer"
                           >
                             ปลดล็อก
                           </button>

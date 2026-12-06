@@ -48,7 +48,8 @@ import { useFCM } from "@/hooks/useFCM";
 import AttendanceCameraModal from "@/components/AttendanceCameraModal";
 import RiderLiveMapModal from "@/components/RiderLiveMapModal";
 import { CoffeeRider, DeliverySuccess, TakeJobToast } from "@/components/rider/RiderAnimations";
-import { RiderFontScalePicker } from "@/components/rider/RiderFontScale";
+import { FontScalePicker } from "@/components/fontScale/FontScale";
+import InstallPwaPrompt from "@/components/rider/InstallPwaPrompt";
 import { splitBizTime, useBusinessDayStart } from "@/hooks/useBusinessDayStart";
 import { useRiderLiveSender } from "@/hooks/useRiderLive";
 
@@ -1645,7 +1646,7 @@ export default function RiderPage() {
               <div className="flex flex-col gap-2">
                 <span className="text-[0.8125rem] font-bold text-slate-600 px-1.5">ขนาดตัวอักษร</span>
                 <div className="bg-white rounded-[18px] overflow-hidden shadow-sm">
-                  <RiderFontScalePicker />
+                  <FontScalePicker app="rider" />
                 </div>
               </div>
             </nav>
@@ -1664,12 +1665,14 @@ export default function RiderPage() {
       )}
 
 
+      {/* ชวนติดตั้งแอปวันละครั้ง (เฉพาะไรเดอร์ที่เปิดผ่านเบราว์เซอร์) */}
+      <InstallPwaPrompt enabled={currentUserRole === "rider"} />
       <DeliverySuccess show={showDeliveryDone} onDone={hideDeliveryDone} />
       <TakeJobToast orderNumber={takeToast} onDone={hideTakeToast} />
 
       {selectedViewOrder && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 animate-in fade-in duration-200 backdrop-blur-sm" style={{ zIndex: 200 }}>
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-10 duration-300 border border-slate-100 flex flex-col" style={{ maxHeight: "85vh" }}>
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-10 duration-300 border border-slate-100 flex flex-col" style={{ maxHeight: "85dvh" }}>
             <div className="bg-blue-600 p-5 flex justify-between items-center text-white shrink-0">
               <h3 className="font-black flex items-center text-base tracking-tight">
                 <ClipboardList size={18} className="mr-2" /> รายละเอียดออเดอร์

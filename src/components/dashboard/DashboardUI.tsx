@@ -160,7 +160,7 @@ function RangeBar({ dash }: { dash: Dash }) {
             <input type="date" className={input} value={dash.customEnd} onChange={(e) => e.target.value && dash.setCustomEnd(e.target.value)} />
           </>
         )}
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+        <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-slate-500">
           <CalendarDays size={13} className="text-indigo-400" /> {rangeText(dash)}
           <span className="text-slate-400">· ตัดรอบ {dash.bizStartText} น.</span>
         </span>
@@ -187,7 +187,7 @@ function CardTitle({ icon, title, hint, tint }: { icon: ReactNode; title: string
         <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${tint}`}>{icon}</span>
         {title}
       </h2>
-      {hint && <span className="text-[11px] font-semibold text-slate-400 text-right">{hint}</span>}
+      {hint && <span className="text-[0.75rem] font-semibold text-slate-400 text-right">{hint}</span>}
     </div>
   );
 }
@@ -197,7 +197,7 @@ function Delta({ cur, prev, label, onDark }: { cur: number; prev: number | undef
   if (prev === undefined) return null;
   if (prev === 0) {
     return cur > 0 ? (
-      <span className={`text-[11px] font-semibold ${onDark ? "text-white/70" : "text-slate-400"}`}>ไม่มีข้อมูลช่วงก่อนให้เทียบ</span>
+      <span className={`text-[0.75rem] font-semibold ${onDark ? "text-white/70" : "text-slate-400"}`}>ไม่มีข้อมูลช่วงก่อนให้เทียบ</span>
     ) : null;
   }
   const p = ((cur - prev) / prev) * 100;
@@ -208,7 +208,7 @@ function Delta({ cur, prev, label, onDark }: { cur: number; prev: number | undef
       ? "bg-emerald-100 text-emerald-700"
       : "bg-rose-100 text-rose-700";
   return (
-    <span className={`inline-flex flex-wrap items-center gap-1 text-[11px] font-semibold ${onDark ? "text-white/80" : "text-slate-500"}`}>
+    <span className={`inline-flex flex-wrap items-center gap-1 text-[0.75rem] font-semibold ${onDark ? "text-white/80" : "text-slate-500"}`}>
       <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-black ${chip}`}>
         {up ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
         {up ? "+" : ""}
@@ -237,12 +237,12 @@ function ChartTooltip({
   const value = payload.reduce((a, x) => a + (Number(x.value) || 0), 0);
   return (
     <div className="rounded-xl bg-slate-900 px-3 py-2 text-white shadow-xl">
-      <div className="text-[11px] font-semibold text-slate-300">{label}</div>
+      <div className="text-[0.75rem] font-semibold text-slate-300">{label}</div>
       <div className="text-sm font-black tabular-nums">
         {unit === "baht" ? baht(value) : perDay ? `${value.toFixed(1)} ออเดอร์/วัน` : `${num(value)} ออเดอร์`}
       </div>
       {unit === "baht" && p.payload.bills !== undefined && (
-        <div className="text-[11px] font-semibold text-slate-300">{num(p.payload.bills)} บิล</div>
+        <div className="text-[0.75rem] font-semibold text-slate-300">{num(p.payload.bills)} บิล</div>
       )}
     </div>
   );
@@ -391,7 +391,7 @@ export function DashboardBody({ dash, extra }: { dash: Dash; extra?: ReactNode }
       <div>
         <div className="flex items-baseline justify-between mb-2 px-1">
           <h2 className="text-sm font-black text-slate-800">⚡ ความเร็วในการส่ง</h2>
-          <span className="text-[11px] font-semibold text-slate-400">งานร้านที่ส่งสำเร็จ · หน่วยเป็นนาที</span>
+          <span className="text-[0.75rem] font-semibold text-slate-400">งานร้านที่ส่งสำเร็จ · หน่วยเป็นนาที</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5">
           <TimeCard
@@ -428,7 +428,7 @@ export function DashboardBody({ dash, extra }: { dash: Dash; extra?: ReactNode }
         <RiderBoard s={s} />
       )}
 
-      <p className="text-center text-[11px] font-semibold text-slate-400">
+      <p className="text-center text-[0.75rem] font-semibold text-slate-400">
         อัปเดตล่าสุด{" "}
         {new Date(dash.loadedAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false })} น. ·
         อัปเดตอัตโนมัติเมื่อมีออเดอร์เปลี่ยน
@@ -490,7 +490,7 @@ function RevenueHero({ s, prev, prevLabel }: { s: DashboardStats; prev: Summary 
 function HeroStat({ icon, label, value, delta }: { icon: ReactNode; label: string; value: string; delta?: ReactNode }) {
   return (
     <div className="rounded-2xl bg-white/15 backdrop-blur-sm px-3 py-2.5 ring-1 ring-white/20 min-w-0">
-      <p className="flex items-center gap-1 text-[11px] font-semibold text-white/75 truncate">
+      <p className="flex items-center gap-1 text-[0.75rem] font-semibold text-white/75 truncate">
         {icon}
         {label}
       </p>
@@ -524,7 +524,7 @@ function OrdersHero({ s, prev, prevLabel }: { s: DashboardStats; prev: Summary |
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <div>
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white/75">
+            <p className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-white/75">
               <span className="w-2.5 h-2.5 rounded-sm bg-white" /> งานร้าน
             </p>
             <p className="text-lg font-black tabular-nums">
@@ -532,7 +532,7 @@ function OrdersHero({ s, prev, prevLabel }: { s: DashboardStats; prev: Summary |
             </p>
           </div>
           <div>
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white/75">
+            <p className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-white/75">
               <span className="w-2.5 h-2.5 rounded-sm bg-white/45" /> Shopee
             </p>
             <p className="text-lg font-black tabular-nums">
@@ -570,14 +570,14 @@ function PaymentCard({ s }: { s: DashboardStats }) {
       <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
         {PAY.map((p) => (
           <div key={p.key} className={`rounded-2xl px-3 py-2.5 ${p.bg}`}>
-            <p className={`flex items-center gap-1.5 text-[11px] font-bold ${p.text}`}>
+            <p className={`flex items-center gap-1.5 text-[0.75rem] font-bold ${p.text}`}>
               <span className="w-6 h-6 rounded-lg shrink-0 flex items-center justify-center text-white" style={{ background: p.color }}>
                 {p.icon}
               </span>
               {p.label}
             </p>
             <p className="mt-0.5 text-sm sm:text-lg font-black text-slate-900 tabular-nums truncate">{baht(s.pay[p.key])}</p>
-            <p className="text-[11px] font-bold text-slate-500 tabular-nums">{pct(s.pay[p.key], total)}%</p>
+            <p className="text-[0.75rem] font-bold text-slate-500 tabular-nums">{pct(s.pay[p.key], total)}%</p>
           </div>
         ))}
       </div>
@@ -606,14 +606,14 @@ function TimeCard({
           <span className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">{icon}</span>
           {title}
         </div>
-        <p className="text-[11px] font-medium mt-1 text-white/75">{desc}</p>
+        <p className="text-[0.75rem] font-medium mt-1 text-white/75">{desc}</p>
         {t.n ? (
           <>
             <div className="mt-3 flex items-baseline gap-1.5">
               <span className="text-4xl font-black tabular-nums drop-shadow-sm">{Math.round(t.median)}</span>
               <span className="text-xs font-bold text-white/80">นาที (ปกติ)</span>
             </div>
-            <div className="mt-3 flex gap-2 text-[11px] font-bold">
+            <div className="mt-3 flex gap-2 text-[0.75rem] font-bold">
               <span className="rounded-full bg-white/20 px-2 py-0.5">
                 เฉลี่ย <span className="tabular-nums">{Math.round(t.avg)}</span>
               </span>
@@ -645,11 +645,11 @@ function RiderBoard({ s, className = "" }: { s: DashboardStats; className?: stri
       <CardTitle icon={<Bike size={16} />} tint="bg-emerald-100 text-emerald-600" title="ผลงานไรเดอร์" />
       <div className="grid grid-cols-2 gap-3 mb-4">
         <div className="rounded-2xl bg-emerald-50 px-3 py-2">
-          <p className="text-[11px] font-bold text-emerald-700">รวมทุกคน</p>
+          <p className="text-[0.75rem] font-bold text-emerald-700">รวมทุกคน</p>
           <p className="text-lg font-black text-slate-900 tabular-nums">{num(totalTrips)} รอบ</p>
         </div>
         <div className="rounded-2xl bg-amber-50 px-3 py-2">
-          <p className="text-[11px] font-bold text-amber-700">เงินสดที่ต้องเก็บ</p>
+          <p className="text-[0.75rem] font-bold text-amber-700">เงินสดที่ต้องเก็บ</p>
           <p className="text-lg font-black text-slate-900 tabular-nums">{baht(totalCash)}</p>
         </div>
       </div>
@@ -658,7 +658,7 @@ function RiderBoard({ s, className = "" }: { s: DashboardStats; className?: stri
       ) : (
         <div className="-mx-2 max-h-105 overflow-y-auto thin-scrollbar">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-white text-[11px] font-bold text-slate-400">
+            <thead className="sticky top-0 bg-white text-[0.75rem] font-bold text-slate-400">
               <tr>
                 <th className="text-left font-bold px-2 pb-2">ไรเดอร์</th>
                 <th className="text-right font-bold px-2 pb-2">รอบ</th>
@@ -673,7 +673,7 @@ function RiderBoard({ s, className = "" }: { s: DashboardStats; className?: stri
                   <td className="px-2 py-2.5">
                     <div className="flex items-center gap-2.5">
                       <span
-                        className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-[11px] font-black shadow ${
+                        className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-[0.75rem] font-black shadow ${
                           MEDALS[i] ?? "bg-slate-100 text-slate-500 shadow-transparent"
                         }`}
                       >
@@ -739,7 +739,7 @@ export function AllTimeRiders({ branchId }: { branchId: string | null }) {
               <div className="flex items-center justify-between gap-2 text-sm">
                 <span className="flex items-center gap-2 min-w-0">
                   <span
-                    className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[11px] font-black ${
+                    className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[0.75rem] font-black ${
                       MEDALS[i] ?? "bg-slate-100 text-slate-500"
                     }`}
                   >

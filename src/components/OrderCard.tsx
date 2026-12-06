@@ -184,7 +184,7 @@ function OrderCard({
               {isShopee ? (String(order.order_number).startsWith('#') ? order.order_number : `#${order.order_number}`) : order.order_number}
             </span>
             {/* 🌟 ย้ายป้ายประเภทร้านมาอยู่ข้างเลขออเดอร์ตรงนี้ */}
-            <span className={`text-[10px] md:text-xs font-black px-1.5 py-0.5 rounded-md uppercase tracking-wider border ${theme.badgeBg}`}>
+            <span className={`text-[0.75rem] font-black px-1.5 py-0.5 rounded-md uppercase tracking-wider border ${theme.badgeBg}`}>
               {order.job_type}
             </span>
           </div>
@@ -243,7 +243,7 @@ function OrderCard({
         {/* แถวล่าง: เหลือแค่เวลาจับเวลา กับ สถานะ */}
         <div className="flex flex-row flex-wrap gap-1.5 items-center pointer-events-none">
           {order.status !== 'ส่งแล้ว/เสร็จ' && (
-            <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md font-black text-[10px] md:text-xs shadow-sm animate-in fade-in ${
+            <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md font-black text-[0.75rem] shadow-sm animate-in fade-in ${
               isKitchenLate || isRiderLate 
               ? "bg-rose-500 text-white animate-pulse" 
               : elapsedMinutes >= (order.status === "รับงาน" ? 30 : 4)
@@ -256,7 +256,7 @@ function OrderCard({
             </div>
           )}
 
-          <span className={`text-[10px] md:text-xs font-black px-1.5 py-0.5 rounded-md uppercase tracking-wider border ${theme.badgeBg}`}>
+          <span className={`text-[0.75rem] font-black px-1.5 py-0.5 rounded-md uppercase tracking-wider border ${theme.badgeBg}`}>
             {order.status === 'รับงาน' ? 'ทำอาหารเสร็จแล้ว' : order.status}
           </span>
         </div>
@@ -334,7 +334,7 @@ function OrderCard({
         
         {/* ที่อยู่ */}
         {order.address && (
-          <div className={`flex items-start text-[10px] md:text-sm p-2.5 rounded-xl border border-white/10 bg-black/10 backdrop-blur-sm ${theme.text}`}>
+          <div className={`flex items-start text-[0.75rem] md:text-sm p-2.5 rounded-xl border border-white/10 bg-black/10 backdrop-blur-sm ${theme.text}`}>
             <MapPin size={14} className="mr-1.5 mt-0.5 shrink-0" />
             <span className="leading-relaxed font-medium">{order.address}</span>
           </div>
@@ -433,7 +433,7 @@ function OrderCard({
 
         {/* แหล่งที่มา */}
         {(userRole === 'admin' || userRole === 'superadmin') && order.contact_source && order.job_type !== 'shopee' && (
-          <span className={`flex items-center justify-center gap-1 text-[14px] font-black px-2 py-1.5 rounded-xl uppercase tracking-wider border bg-black/20 text-white border-white/10 shadow-inner`}>
+          <span className={`flex items-center justify-center gap-1 text-sm font-black px-2 py-1.5 rounded-xl uppercase tracking-wider border bg-black/20 text-white border-white/10 shadow-inner`}>
             <Store size={14} className="opacity-80" />
             {order.contact_source}
           </span>

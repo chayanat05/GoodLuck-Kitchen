@@ -88,7 +88,7 @@ export default function LogsPage({ params }: { params: Promise<{ board_home: str
                     <span className="text-xs font-medium text-slate-500 mt-1">ดำเนินการโดย: <span className="font-bold text-indigo-600">{log.user_name}</span></span>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className={`px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded-lg border ${getActionColor(log.action)}`}>
+                    <span className={`px-2.5 py-1 text-[0.75rem] font-black uppercase tracking-wider rounded-lg border ${getActionColor(log.action)}`}>
                       {log.action}
                     </span>
                     <span className="text-xs text-slate-400 font-bold bg-slate-100 px-2.5 py-1 rounded-lg">

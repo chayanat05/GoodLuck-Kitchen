@@ -167,11 +167,11 @@ export default function RiderMapPin({
               )}
             </div>
             <div className="min-w-0 leading-tight">
-              <div className="text-[13px] font-black text-slate-800 max-w-32 truncate">
+              <div className="text-[0.8125rem] font-black text-slate-800 max-w-32 truncate">
                 {name}
-                {isMe && <span className="ml-1 text-[10px] font-bold text-indigo-500">(คุณ)</span>}
+                {isMe && <span className="ml-1 text-[0.75rem] font-bold text-indigo-500">(คุณ)</span>}
               </div>
-              <div className={`text-[11px] font-semibold whitespace-nowrap ${online || isShop ? tone.text : "text-slate-500"}`}>
+              <div className={`text-[0.75rem] font-semibold whitespace-nowrap ${online || isShop ? tone.text : "text-slate-500"}`}>
                 {!isShop && !online && <span className="text-slate-400">ออนไลน์ล่าสุด </span>}
                 {status}
               </div>
@@ -179,7 +179,7 @@ export default function RiderMapPin({
           </div>
 
           {selected && !isShop && (
-            <div className="border-t border-slate-100 px-3 py-2 text-[11px] leading-snug">
+            <div className="border-t border-slate-100 px-3 py-2 text-[0.75rem] leading-snug">
               <div className="text-slate-400 font-semibold">ออนไลน์ล่าสุด</div>
               <div className="text-slate-700 font-bold whitespace-nowrap">{lastSeenFull(lastSeen)}</div>
               <a

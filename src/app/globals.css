@@ -1,9 +1,17 @@
 @import "tailwindcss";
 
-/* แอปไรเดอร์: ขนาดพื้นฐานยืดตามความกว้างจอ (14.5–17.5px, จอ 390px = 16px)
-   คูณด้วยขนาดที่ไรเดอร์เลือกเอง (--rider-font-scale) — ดู components/rider/RiderFontScale.tsx */
-html.rider-fluid {
-  font-size: calc(clamp(14.5px, 4.1vw, 17.5px) * var(--rider-font-scale, 1));
+/* ขนาดตัวอักษรยืดตามความกว้างจอ × ขนาดที่ผู้ใช้เลือก (--app-font-scale)
+   ดู components/fontScale/FontScale.tsx */
+html.fluid-rider,
+html.fluid-board {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+/* ไรเดอร์ (มือถือ): 14.5–17.5px, จอ 390px = 16px */
+html.fluid-rider {
+  font-size: calc(clamp(14.5px, 4.1vw, 17.5px) * var(--app-font-scale, 1));
+}
+/* บอร์ดครัว: มือถือจอเล็กย่อลงเล็กน้อย, จอ 390px ขึ้นไป (มือถือใหญ่/แท็บเล็ต/คอม) = 16px */
+html.fluid-board {
+  font-size: calc(clamp(14.5px, 4.1vw, 16px) * var(--app-font-scale, 1));
 }

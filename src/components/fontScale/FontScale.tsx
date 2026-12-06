@@ -1,54 +1,61 @@
 "use client";
 
-// ขนาดตัวอักษรของแอปไรเดอร์
-// - html.rider-fluid → ขนาดพื้นฐานยืดตามความกว้างจอ (ดู globals.css)
-// - --rider-font-scale → ตัวคูณที่ไรเดอร์เลือกเอง (เล็ก/กลาง/ใหญ่) จำไว้ใน localStorage ของเครื่อง
-// ทุกขนาดในหน้าไรเดอร์ใช้หน่วย rem จึงขยาย/ย่อตามค่านี้ทั้งหมด
-// ออกจากหน้าไรเดอร์ (unmount) → ถอด class ออก หน้าอื่นกลับเป็นขนาดปกติ
+// ขนาดตัวอักษรของแอปไรเดอร์ / บอร์ดครัว
+// - html.fluid-<app> → ขนาดพื้นฐานยืดตามความกว้างจอ (ดู globals.css)
+// - --app-font-scale → ตัวคูณที่ผู้ใช้เลือกเอง จำไว้ใน localStorage ของเครื่อง (แยกต่อแอป)
+// ทุกขนาดในหน้าเหล่านี้ใช้หน่วย rem จึงขยาย/ย่อตามค่านี้ทั้งหมด
+// ออกจากหน้า (unmount) → ถอด class ออก หน้าอื่นกลับเป็นขนาดปกติ
 
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
-import { RIDER_FONT_KEY, RIDER_FONT_OPTIONS, RIDER_FONT_VALUES as VALID } from "./riderFontScaleShared";
+import {
+  FONT_SCALE_APPS,
+  FONT_SCALE_OPTIONS,
+  FONT_SCALE_VALUES,
+  FONT_SCALE_VAR,
+  type FontScaleApp,
+} from "./fontScaleShared";
 
-function readScale(): number {
+function readScale(app: FontScaleApp): number {
   try {
-    const v = Number(localStorage.getItem(RIDER_FONT_KEY));
-    return VALID.includes(v) ? v : 1;
+    const v = Number(localStorage.getItem(FONT_SCALE_APPS[app].key));
+    return FONT_SCALE_VALUES.includes(v) ? v : 1;
   } catch {
     return 1;
   }
 }
 
 function applyScale(scale: number) {
-  document.documentElement.style.setProperty("--rider-font-scale", String(scale));
+  document.documentElement.style.setProperty(FONT_SCALE_VAR, String(scale));
 }
 
-/** วางไว้ใน rider layout: เปิด/ปิดโหมดตัวอักษรยืดหยุ่นตอนเข้า/ออกหน้าไรเดอร์ */
-export function RiderFontScale() {
+/** วางไว้ใน layout ของแอป: เปิด/ปิดโหมดตัวอักษรยืดหยุ่นตอนเข้า/ออกหน้า */
+export function FontScale({ app }: { app: FontScaleApp }) {
   useEffect(() => {
     const html = document.documentElement;
-    html.classList.add("rider-fluid");
-    applyScale(readScale());
+    const cls = FONT_SCALE_APPS[app].className;
+    html.classList.add(cls);
+    applyScale(readScale(app));
     return () => {
-      html.classList.remove("rider-fluid");
-      html.style.removeProperty("--rider-font-scale");
+      html.classList.remove(cls);
+      html.style.removeProperty(FONT_SCALE_VAR);
     };
-  }, []);
+  }, [app]);
   return null;
 }
 
 /** ตัวเลือกขนาดตัวอักษร (ใช้ในเมนูด้านข้าง) */
-export function RiderFontScalePicker() {
+export function FontScalePicker({ app }: { app: FontScaleApp }) {
   // แสดงเฉพาะตอนเปิดเมนู (ฝั่ง client เท่านั้น) จึงอ่าน localStorage ตอนเริ่มได้เลย
-  const [scale, setScale] = useState(() => (typeof window === "undefined" ? 1 : readScale()));
+  const [scale, setScale] = useState(() => (typeof window === "undefined" ? 1 : readScale(app)));
 
   // ถามยืนยันก่อนเปลี่ยน กันกดสลับไปมาโดยไม่ตั้งใจ
   const choose = async (v: number) => {
     if (v === scale) return;
-    const label = RIDER_FONT_OPTIONS.find((o) => o.value === v)?.label ?? "";
+    const label = FONT_SCALE_OPTIONS.find((o) => o.value === v)?.label ?? "";
     const res = await Swal.fire({
       title: `เปลี่ยนขนาดตัวอักษรเป็น "${label}"?`,
-      text: "ทั้งแอปไรเดอร์จะเปลี่ยนขนาดตาม (เปลี่ยนกลับได้ที่เมนูนี้)",
+      text: "ทั้งหน้าจะเปลี่ยนขนาดตาม (เปลี่ยนกลับได้ที่เมนูนี้)",
       icon: "question",
       showCancelButton: true,
       confirmButtonColor: "#3b82f6",
@@ -61,13 +68,13 @@ export function RiderFontScalePicker() {
     setScale(v);
     applyScale(v);
     try {
-      localStorage.setItem(RIDER_FONT_KEY, String(v));
+      localStorage.setItem(FONT_SCALE_APPS[app].key, String(v));
     } catch {}
   };
 
   return (
     <div role="radiogroup" aria-label="ขนาดตัวอักษร" className="grid grid-cols-3 gap-1.5 p-1.5">
-      {RIDER_FONT_OPTIONS.map((o, i) => {
+      {FONT_SCALE_OPTIONS.map((o, i) => {
         const active = scale === o.value;
         return (
           <button

@@ -176,7 +176,7 @@ export default function CashClearancePage({ params }: { params: Promise<{ board_
             </div>
           </div>
           <div className="bg-rose-50 border border-rose-200 px-4 py-3 rounded-2xl text-rose-700 flex flex-col items-end">
-            <span className="text-[10px] font-black uppercase tracking-widest text-rose-500">ยอดค้างทั้งหมด (ทุกไรเดอร์)</span>
+            <span className="text-[0.75rem] font-black uppercase tracking-widest text-rose-500">ยอดค้างทั้งหมด (ทุกไรเดอร์)</span>
             <span className="text-xl md:text-2xl font-black mt-1">฿{totalStorePending}</span>
           </div>
         </div>
@@ -213,7 +213,7 @@ export default function CashClearancePage({ params }: { params: Promise<{ board_
                     </div>
                     <div className="flex items-center justify-between md:justify-end gap-4 w-full md:w-auto bg-white md:bg-transparent p-3 md:p-0 rounded-xl md:rounded-none border md:border-none border-slate-100">
                       <div className="text-left md:text-right">
-                        <div className="text-[10px] uppercase font-black text-slate-400">ค้างส่งคืนร้าน</div>
+                        <div className="text-[0.75rem] uppercase font-black text-slate-400">ค้างส่งคืนร้าน</div>
                         <div className={`text-xl font-black ${allCollected ? 'text-slate-400' : 'text-rose-500'}`}>฿{pendingAmount}</div>
                       </div>
                       {!allCollected && (
@@ -246,7 +246,7 @@ export default function CashClearancePage({ params }: { params: Promise<{ board_
                               <div className={`font-black text-base flex items-center gap-2 ${isFullyPaid ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
                                 {order.order_number}
                               </div>
-                              <div className="text-[11px] text-slate-500 font-bold mt-1 bg-slate-100 px-2 py-0.5 rounded-md inline-flex items-center gap-2">
+                              <div className="text-[0.75rem] text-slate-500 font-bold mt-1 bg-slate-100 px-2 py-0.5 rounded-md inline-flex items-center gap-2">
                                 <span>ยอดเต็ม: ฿{order.total_price}</span>
                                 {received > 0 && <span className="text-emerald-600">รับแล้ว: ฿{received}</span>}
                               </div>
@@ -257,7 +257,7 @@ export default function CashClearancePage({ params }: { params: Promise<{ board_
                             <div className={`text-lg font-black ${isFullyPaid ? 'text-slate-400' : 'text-rose-500'}`}>
                               {isFullyPaid ? 'เคลียร์แล้ว' : `ค้าง ฿${remaining}`}
                             </div>
-                            <div className="text-[10px] text-slate-400 font-medium mt-0.5">
+                            <div className="text-[0.75rem] text-slate-400 font-medium mt-0.5">
                               ส่งเมื่อ {new Date(order.end_time).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.
                             </div>
                           </div>

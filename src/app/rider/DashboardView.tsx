@@ -73,7 +73,7 @@ export default function DashboardView({ riderName, onBack, activeOrdersCount, al
     : 'ทั้งหมด';
 
   return (
-    <div className="min-h-screen bg-linear-to-b from-indigo-50 via-slate-50 to-slate-100 pb-safe font-sans animate-in fade-in slide-in-from-bottom-4 duration-300">
+    <div className="min-h-dvh bg-linear-to-b from-indigo-50 via-slate-50 to-slate-100 pb-safe font-sans animate-in fade-in slide-in-from-bottom-4 duration-300">
       {/* ===== หัว ===== */}
       <header className="relative overflow-hidden bg-linear-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white rounded-b-4xl shadow-xl shadow-indigo-500/30">
         <span className="absolute -right-16 -top-20 w-64 h-64 rounded-full bg-white/10" aria-hidden />
@@ -533,7 +533,7 @@ function ModalShell({ title, icon, onClose, children, wide }: { title: string; i
   return (
     <div className="fixed inset-0 z-100 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={onClose}>
       <div
-        className={`bg-slate-50 rounded-4xl shadow-2xl w-full ${wide ? 'max-w-md' : 'max-w-sm'} overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300`}
+        className={`bg-slate-50 rounded-4xl shadow-2xl w-full ${wide ? 'max-w-md' : 'max-w-sm'} overflow-hidden flex flex-col max-h-[90dvh] animate-in zoom-in-95 duration-300`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative overflow-hidden bg-linear-to-r from-indigo-600 to-violet-600 px-5 py-4 flex items-center justify-between text-white shrink-0">
