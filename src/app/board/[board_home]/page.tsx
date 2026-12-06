@@ -60,6 +60,7 @@ import Image from 'next/image';
 import Swal from 'sweetalert2';
 import { CupSoda } from "lucide-react";
 import { detectDrink } from "@/lib/drink";
+import { useDrinkWords } from "@/hooks/useDrinkWords";
 
 import AttendanceCameraModal from "@/components/AttendanceCameraModal";
 import RiderLiveMapModal from "@/components/RiderLiveMapModal";
@@ -226,7 +227,8 @@ export default function BranchBoardPage({ params }: { params: Promise<{ board_ho
 
   // ปุ่ม "มีน้ำ": null = ให้ระบบเดาจากเมนู, true/false = พนักงานกดเลือกเอง
   const [drinkOverride, setDrinkOverride] = useState<boolean | null>(null);
-  const drinkWord = useMemo(() => detectDrink(formData.menu), [formData.menu]);
+  const drinkWords = useDrinkWords(); // คำตรวจจับ แก้ได้ที่ /setting
+  const drinkWord = useMemo(() => detectDrink(formData.menu, drinkWords), [formData.menu, drinkWords]);
   const hasDrink = drinkOverride ?? !!drinkWord;
 
   const orderLineItems = useMemo(
@@ -1000,7 +1002,7 @@ const unlockOrder = (orderId: string) => {
     });
     // ค่าที่บันทึกไว้ต่างจากที่ระบบเดา = พนักงานเคยกดเลือกเอง → คงค่านั้นไว้
     const savedDrink = !!order.has_drink;
-    setDrinkOverride(savedDrink === !!detectDrink(order.menu) ? null : savedDrink);
+    setDrinkOverride(savedDrink === !!detectDrink(order.menu, drinkWords) ? null : savedDrink);
     if (order.image_url) setExistingImages(order.image_url.split(",").filter(Boolean));
     else setExistingImages([]);
     

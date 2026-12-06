@@ -3,10 +3,12 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { 
-  ArrowLeft, PaintBucket, Image as ImageIcon, Trash2, MoonStar, Settings, CheckCircle2, ChevronRight, AlertTriangle, Palette, ImagePlus, Maximize, Minimize, LayoutGrid, Clock, UserCheck, Fuel, Plus, RotateCcw
+  ArrowLeft, PaintBucket, Image as ImageIcon, Trash2, MoonStar, Settings, CheckCircle2, ChevronRight, AlertTriangle, Palette, ImagePlus, Maximize, Minimize, LayoutGrid, Clock, UserCheck, Fuel, Plus, RotateCcw, CupSoda, X
 } from 'lucide-react';
 import { DEFAULT_GAS_TIERS, normalizeGasTiers, type GasTier } from '@/lib/riderPay';
 import { setLocalGasTiers } from '@/hooks/useGasTiers';
+import { DEFAULT_DRINK_WORDS, normalizeDrinkWords, toDbDrinkWords, detectDrink, type DrinkWords } from '@/lib/drink';
+import { setLocalDrinkWords } from '@/hooks/useDrinkWords';
 import { User as SupabaseUser } from '@supabase/supabase-js';
 
 const COLORS = [
@@ -19,7 +21,7 @@ const COLORS = [
   '#faf4ed', '#f5eae1', '#eaddcf', '#e4d4c8', '#d6d3d1', '#a8a29e', '#57534e', '#292524'
 ];
 
-type SettingView = 'menu' | 'theme' | 'store' | 'cutoff' | 'gas';
+type SettingView = 'menu' | 'theme' | 'store' | 'cutoff' | 'gas' | 'drink';
 
 /** แถวในฟอร์มขั้นค่าน้ำมัน (เก็บเป็นข้อความระหว่างพิมพ์ ให้ลบจนว่างได้) */
 interface GasRow { key: number; min: string; amount: string }
@@ -67,6 +69,46 @@ const TimeInput24 = ({ value, onChange, className = '' }: TimeInput24Props) => {
     </div>
   );
 };
+/** กล่องรายการคำ: พิมพ์แล้วกด Enter/เพิ่ม · กด × เพื่อลบ (พิมพ์หลายคำทีเดียวคั่นด้วยเว้นวรรค/คอมมาได้) */
+const WordChips = ({ words, onChange, tone }: { words: string[]; onChange: (w: string[]) => void; tone: 'sky' | 'rose' }) => {
+  const [input, setInput] = useState('');
+  const add = () => {
+    const parts = input.split(/[\s,]+/).map(w => w.trim()).filter(Boolean);
+    if (parts.length === 0) return;
+    onChange([...words, ...parts.filter((w, i) => !words.includes(w) && parts.indexOf(w) === i)]);
+    setInput('');
+  };
+  const chip = tone === 'sky' ? 'bg-sky-50 border-sky-200 text-sky-700' : 'bg-rose-50 border-rose-200 text-rose-700';
+  const btn = tone === 'sky' ? 'bg-sky-500 hover:bg-sky-600' : 'bg-rose-500 hover:bg-rose-600';
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
+          placeholder="พิมพ์คำแล้วกด Enter"
+          className="flex-1 min-w-0 bg-slate-50 border border-slate-200 p-3 rounded-xl text-sm font-bold text-slate-700 outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500"
+        />
+        <button type="button" onClick={add} className={`shrink-0 flex items-center gap-1 px-4 rounded-xl text-white font-black text-sm cursor-pointer active:scale-95 ${btn}`}>
+          <Plus size={16} /> เพิ่ม
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {words.map(w => (
+          <span key={w} className={`inline-flex items-center gap-1 pl-3 pr-1 py-1 rounded-full border text-sm font-bold ${chip}`}>
+            {w}
+            <button type="button" onClick={() => onChange(words.filter(x => x !== w))} title={`ลบ "${w}"`} className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-white/80 cursor-pointer">
+              <X size={14} />
+            </button>
+          </span>
+        ))}
+        {words.length === 0 && <span className="text-xs font-bold text-slate-400">ยังไม่มีคำ</span>}
+      </div>
+    </div>
+  );
+};
+
 export default function SettingPage() {
   const router = useRouter();
   const [, setCurrentUser] = useState<SupabaseUser | null>(null);
@@ -98,6 +140,11 @@ export default function SettingPage() {
   // ขั้นค่าน้ำมันไรเดอร์ (เรียงน้อย → มาก ในฟอร์ม)
   const [gasRows, setGasRows] = useState<GasRow[]>(() => toGasRows(DEFAULT_GAS_TIERS));
   const [isSavingGas, setIsSavingGas] = useState(false);
+
+  // คำตรวจจับเมนูน้ำ (ปุ่ม "มีน้ำ" บนบอร์ด)
+  const [drinkWords, setDrinkWords] = useState<DrinkWords>(DEFAULT_DRINK_WORDS);
+  const [isSavingDrink, setIsSavingDrink] = useState(false);
+  const [drinkTest, setDrinkTest] = useState('');
 
   // 🌟 State สำหรับระบบล้างบอร์ด
   const [isClearBoardOpen, setIsClearBoardOpen] = useState(false);
@@ -154,6 +201,9 @@ export default function SettingPage() {
       const loadedGas = normalizeGasTiers(gasData?.gas_tiers);
       if (loadedGas && isMounted) setGasRows(toGasRows(loadedGas));
       }
+      const { data: drinkData } = await supabase.from('store_settings').select('drink_words').eq('id', 1).single();
+      const loadedDrink = normalizeDrinkWords(drinkData?.drink_words);
+      if (loadedDrink && isMounted) setDrinkWords(loadedDrink);
       if (settings && isMounted) {
         if (settings.rider_order_limit !== undefined) setRiderOrderLimit(settings.rider_order_limit);
         
@@ -366,6 +416,24 @@ export default function SettingPage() {
     showToast('บันทึกขั้นค่าน้ำมันสำเร็จ!');
   };
 
+  const handleSaveDrinkWords = async () => {
+    const payload = toDbDrinkWords(drinkWords);
+    if (payload.drink.length === 0) {
+      showToast('ต้องมีคำที่แปลว่ามีน้ำอย่างน้อย 1 คำ', 'error');
+      return;
+    }
+    setIsSavingDrink(true);
+    const { error } = await supabase.from('store_settings').update({ drink_words: payload }).eq('id', 1);
+    setIsSavingDrink(false);
+    if (error) {
+      console.error(error);
+      showToast('บันทึกคำตรวจจับไม่สำเร็จ', 'error');
+      return;
+    }
+    setLocalDrinkWords(payload);
+    showToast('บันทึกคำตรวจจับเมนูน้ำสำเร็จ!');
+  };
+
   const handleClearBoard = async (e: React.FormEvent) => {
     e.preventDefault();
     setConfirmDialog({
@@ -424,6 +492,7 @@ export default function SettingPage() {
               {activeView === 'store' && <><MoonStar className="mr-2 text-indigo-500" size={24} /> ตั้งค่าไรเดอร์</>}
               {activeView === 'cutoff' && <><Clock className="mr-2 text-emerald-500" size={24} /> ตั้งเวลาทำการ (Shift)</>}
               {activeView === 'gas' && <><Fuel className="mr-2 text-amber-500" size={24} /> ตั้งค่าค่าน้ำมัน (ไรเดอร์)</>}
+              {activeView === 'drink' && <><CupSoda className="mr-2 text-sky-500" size={24} /> คำตรวจจับเมนูน้ำ</>}
             </h1>
           </div>
         </div>
@@ -500,6 +569,22 @@ export default function SettingPage() {
                 <ChevronRight size={24} className="text-slate-300 group-hover:text-amber-500 transition-colors group-hover:translate-x-1" />
               </button>
               )}
+
+              <button
+                onClick={() => setActiveView('drink')}
+                className="w-full flex items-center justify-between p-5 bg-white border border-slate-100 hover:border-sky-200 hover:bg-sky-50/50 hover:shadow-md rounded-2xl transition-all cursor-pointer group"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-sky-100 rounded-xl flex items-center justify-center text-sky-500 group-hover:scale-110 transition-transform">
+                    <CupSoda size={24} />
+                  </div>
+                  <div className="text-left">
+                    <h3 className="font-black text-slate-800 text-lg">คำตรวจจับเมนูน้ำ</h3>
+                    <p className="text-xs font-medium text-slate-500 mt-0.5">เพิ่ม/ลบคำที่ใช้เปิดปุ่ม &quot;มีน้ำ&quot; อัตโนมัติบนบอร์ด</p>
+                  </div>
+                </div>
+                <ChevronRight size={24} className="text-slate-300 group-hover:text-sky-500 transition-colors group-hover:translate-x-1" />
+              </button>
 
               {/* การอนุมัติ/ปิดใช้งาน และการเห็นสาขา ย้ายไปอยู่หน้าจัดการพนักงานที่เดียว */}
               <button
@@ -692,6 +777,70 @@ export default function SettingPage() {
                   className="mt-6 w-full flex items-center justify-center py-4 text-white bg-amber-500 hover:bg-amber-600 rounded-2xl transition-all font-black shadow-lg cursor-pointer active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-base"
                 >
                   {isSavingGas ? 'กำลังบันทึก...' : 'บันทึกขั้นค่าน้ำมัน'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeView === 'drink' && (
+            <div className="animate-in fade-in slide-in-from-right-4 duration-300 space-y-6 py-4">
+              <div className="bg-sky-50/50 rounded-4xl p-6 md:p-8 border border-sky-100 relative overflow-hidden">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm text-sky-500 shrink-0">
+                    <CupSoda size={32} />
+                  </div>
+                  <div>
+                    <h4 className="font-black text-slate-800 text-xl">คำตรวจจับเมนูน้ำ</h4>
+                    <p className="text-sm font-medium text-slate-500 mt-1">
+                      ถ้าเมนูมีคำเหล่านี้ บอร์ดจะเปิดปุ่ม &quot;มีน้ำ&quot; ให้เอง (พนักงานกดแก้เองได้เสมอ) แล้วไรเดอร์จะเห็นป้ายเตือนเอาน้ำ
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="bg-white p-5 rounded-2xl border border-sky-100 shadow-sm">
+                    <label className="block text-xs font-black text-sky-700 mb-1 uppercase tracking-wide">🥤 คำที่แปลว่ามีน้ำ</label>
+                    <p className="text-[11px] font-medium text-slate-400 mb-3">เช่น ชา, กาแฟ, โค้ก — เจอคำไหนก็ถือว่ามีน้ำ</p>
+                    <WordChips tone="sky" words={drinkWords.drink} onChange={(w) => setDrinkWords(prev => ({ ...prev, drink: w }))} />
+                  </div>
+
+                  <div className="bg-white p-5 rounded-2xl border border-rose-100 shadow-sm">
+                    <label className="block text-xs font-black text-rose-600 mb-1 uppercase tracking-wide">🍜 คำยกเว้น (เป็นอาหาร ไม่ใช่น้ำ)</label>
+                    <p className="text-[11px] font-medium text-slate-400 mb-3">เช่น น้ำปลา, น้ำซุป, ชาม — ระบบตัดคำเหล่านี้ทิ้งก่อนค้นหา กัน &quot;น้ำ&quot;/&quot;ชา&quot; ในชื่ออาหารทำให้เข้าใจผิด</p>
+                    <WordChips tone="rose" words={drinkWords.notDrink} onChange={(w) => setDrinkWords(prev => ({ ...prev, notDrink: w }))} />
+                  </div>
+
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <label className="block text-xs font-black text-slate-600 mb-2 uppercase tracking-wide">🧪 ลองพิมพ์เมนูดู</label>
+                    <input
+                      value={drinkTest}
+                      onChange={(e) => setDrinkTest(e.target.value)}
+                      placeholder="เช่น ก๋วยเตี๋ยวน้ำตก + ชาเย็น"
+                      className="w-full bg-slate-50 border border-slate-200 p-3 rounded-xl text-sm font-bold text-slate-700 outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500"
+                    />
+                    {drinkTest.trim() !== '' && (() => {
+                      const hit = detectDrink(drinkTest, drinkWords);
+                      return hit
+                        ? <p className="mt-2 text-sm font-black text-sky-600">🥤 มีน้ำ (เจอคำว่า &quot;{hit}&quot;)</p>
+                        : <p className="mt-2 text-sm font-black text-slate-400">ไม่มีน้ำ</p>;
+                    })()}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setDrinkWords(DEFAULT_DRINK_WORDS)}
+                    className="flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-500 font-bold text-sm hover:bg-slate-50 cursor-pointer"
+                  >
+                    <RotateCcw size={16} /> กลับเป็นค่าเดิม
+                  </button>
+                </div>
+
+                <button
+                  onClick={handleSaveDrinkWords}
+                  disabled={isSavingDrink}
+                  className="mt-6 w-full flex items-center justify-center py-4 text-white bg-sky-500 hover:bg-sky-600 rounded-2xl transition-all font-black shadow-lg cursor-pointer active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-base"
+                >
+                  {isSavingDrink ? 'กำลังบันทึก...' : 'บันทึกคำตรวจจับ'}
                 </button>
               </div>
             </div>
