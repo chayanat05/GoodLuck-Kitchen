@@ -7,7 +7,7 @@ import {
   Store, MapPin, ChevronRight, Activity, 
   LogOut, Loader2, Clock, ShieldCheck, Package, Menu, X, 
   Settings, AlertTriangle, CheckCircle2, Users, ScanSearch,
-  Search, CheckSquare, Banknote, LayoutDashboard, Landmark,PieChart,
+  Search, CheckSquare, Banknote, LayoutDashboard, Landmark,PieChart, ReceiptText,
   ImagePlus,
   Utensils,
   Calendar,
@@ -510,6 +510,17 @@ export default function BranchSelectorPage() {
                   <PieChart size={20} className="text-emerald-600" />
                 </div>
                 ระบบบัญชีร้าน (Accounting)
+              </Link>
+
+              <Link
+                href="/expenses"
+                prefetch={false}
+                className="w-full flex items-center p-4 text-slate-600 hover:bg-rose-50 hover:text-rose-700 rounded-2xl transition-all font-bold border border-transparent hover:border-rose-100 group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center mr-4 group-hover:scale-110 transition-transform">
+                  <ReceiptText size={20} className="text-rose-600" />
+                </div>
+                บันทึกรายจ่าย
               </Link>
               
               <Link

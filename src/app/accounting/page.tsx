@@ -2,12 +2,19 @@
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { supabase } from "../../lib/supabase";
+import { useBusinessDayStart, splitBizTime } from "@/hooks/useBusinessDayStart";
 import { 
   Calculator, ShoppingCart, Users, Zap, TrendingUp, 
   DollarSign, ChevronLeft, PieChart, ArrowRight, 
   AlertTriangle, CheckCircle2, Save, Loader2, Calendar,
-  Receipt, Wallet, SmartphoneNfc, RefreshCw, Package
+  Receipt, Wallet, SmartphoneNfc, RefreshCw, Package, ReceiptText
 } from "lucide-react";
+
+// หมวดในตาราง expenses (หน้า /expenses) ที่นับเป็น "ยอดซื้อของ" — หมวดที่เหลือนับเป็น "จิปาถะ"
+const COGS_EXPENSE_CATEGORIES = ["ingredients", "packaging"];
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const toYmd = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
 type TimeRange = "today" | "yesterday" | "7days" | "this_month" | "this_year" | "custom";
 
@@ -15,6 +22,8 @@ export default function AccountingPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [showSavePopup, setShowSavePopup] = useState(false);
+  // เวลาตัดรอบวันทำการ — ค่ากลางจากหน้าตั้งค่า อัปเดตเองเมื่อแอดมินเปลี่ยน
+  const bizStart = useBusinessDayStart("07:00");
 
   // 🌟 State ระบบเวลา
   const [timeRange, setTimeRange] = useState<TimeRange>("today");
@@ -30,6 +39,9 @@ export default function AccountingPage() {
   // 🌟 State เก็บมูลค่าของที่ซิงค์มา (Stock & Payroll)
   const [stockValue, setStockValue] = useState<number>(0);
   const [payrollValue, setPayrollValue] = useState<number>(0);
+  // 🌟 รายจ่ายจริงจากหน้า "บันทึกรายจ่าย"
+  const [expenseCogs, setExpenseCogs] = useState<number>(0);
+  const [expenseMisc, setExpenseMisc] = useState<number>(0);
 
   // 🌟 State สำหรับเครื่องจำลอง (Simulator)
   const [simulatedSales, setSimulatedSales] = useState<number>(100000);
@@ -65,36 +77,38 @@ export default function AccountingPage() {
       let startDate = new Date(0);
       let endDate = new Date(8640000000000000);
 
-      // ดึงเวลาเริ่มวันจากร้าน (ถ้ามี) หรือใช้ 07:00 เป็นค่าตั้งต้น
-      const bizHour = 7; 
+      // เวลาตัดรอบวันทำการจากหน้าตั้งค่า (store_settings.business_day_start) รวมนาที เช่น 06:30
+      const { h: bizH, m: bizM } = splitBizTime(bizStart);
       const currentBizDate = new Date(now);
-      if (now.getHours() < bizHour) currentBizDate.setDate(currentBizDate.getDate() - 1);
+      if (now.getHours() < bizH || (now.getHours() === bizH && now.getMinutes() < bizM)) {
+        currentBizDate.setDate(currentBizDate.getDate() - 1);
+      }
       
       const y = currentBizDate.getFullYear();
       const m = currentBizDate.getMonth();
       const d = currentBizDate.getDate();
 
       if (timeRange === "today") {
-        startDate = new Date(y, m, d, bizHour, 0, 0, 0);
-        endDate = new Date(y, m, d + 1, bizHour, 0, 0, 0);
+        startDate = new Date(y, m, d, bizH, bizM, 0, 0);
+        endDate = new Date(y, m, d + 1, bizH, bizM, 0, 0);
       } else if (timeRange === "yesterday") {
-        startDate = new Date(y, m, d - 1, bizHour, 0, 0, 0);
-        endDate = new Date(y, m, d, bizHour, 0, 0, 0);
+        startDate = new Date(y, m, d - 1, bizH, bizM, 0, 0);
+        endDate = new Date(y, m, d, bizH, bizM, 0, 0);
       } else if (timeRange === "7days") {
-        startDate = new Date(y, m, d - 7, bizHour, 0, 0, 0);
-        endDate = new Date(y, m, d + 1, bizHour, 0, 0, 0); // ถึงปัจจุบัน
+        startDate = new Date(y, m, d - 7, bizH, bizM, 0, 0);
+        endDate = new Date(y, m, d + 1, bizH, bizM, 0, 0); // ถึงปัจจุบัน
       } else if (timeRange === "this_month") {
-        startDate = new Date(y, m, 1, bizHour, 0, 0, 0);
-        endDate = new Date(y, m + 1, 1, bizHour, 0, 0, 0);
+        startDate = new Date(y, m, 1, bizH, bizM, 0, 0);
+        endDate = new Date(y, m + 1, 1, bizH, bizM, 0, 0);
       } else if (timeRange === "this_year") {
-        startDate = new Date(y, 0, 1, bizHour, 0, 0, 0);
-        endDate = new Date(y + 1, 0, 1, bizHour, 0, 0, 0);
+        startDate = new Date(y, 0, 1, bizH, bizM, 0, 0);
+        endDate = new Date(y + 1, 0, 1, bizH, bizM, 0, 0);
       } else if (timeRange === "custom") {
         if (customDate) { 
-          // 🌟 ถ้าเลือกวันเดียว ให้คำนวณตัดรอบกะของวันนั้น (เช่น 07:00 ของวันที่เลือก ถึง 07:00 วันถัดไป)
+          // 🌟 ถ้าเลือกวันเดียว ให้คำนวณตัดรอบกะของวันนั้น (เวลาตัดรอบของวันที่เลือก ถึงเวลาตัดรอบของวันถัดไป)
           const [year, month, day] = customDate.split('-').map(Number);
-          startDate = new Date(year, month - 1, day, bizHour, 0, 0, 0);
-          endDate = new Date(year, month - 1, day + 1, bizHour, 0, 0, 0);
+          startDate = new Date(year, month - 1, day, bizH, bizM, 0, 0);
+          endDate = new Date(year, month - 1, day + 1, bizH, bizM, 0, 0);
         }
       }
 
@@ -117,6 +131,14 @@ export default function AccountingPage() {
         .select("total_pay")
         .gte("check_in", startDate.toISOString())
         .lt("check_in", endDate.toISOString());
+
+      // ดึงรายจ่ายจริง — expense_date เก็บเป็น "วันทำการ" อยู่แล้ว
+      // ช่วงเวลาข้างบนเริ่ม/จบที่เวลาตัดรอบ → วันที่ของ startDate คือวันทำการแรก, endDate คือวันถัดจากวันสุดท้าย (ไม่รวม)
+      const { data: expenses } = await supabase
+        .from("expenses")
+        .select("category, amount")
+        .gte("expense_date", toYmd(startDate))
+        .lt("expense_date", toYmd(endDate));
 
       if (isMounted) {
         if (orders) {
@@ -152,6 +174,16 @@ export default function AccountingPage() {
           const totalPayroll = attendances.reduce((sum, record) => sum + (record.total_pay || 0), 0);
           setPayrollValue(totalPayroll);
         }
+
+        let cogs = 0;
+        let misc = 0;
+        (expenses ?? []).forEach(e => {
+          const amt = Number(e.amount) || 0;
+          if (COGS_EXPENSE_CATEGORIES.includes(e.category)) cogs += amt;
+          else misc += amt;
+        });
+        setExpenseCogs(cogs);
+        setExpenseMisc(misc);
         
         setIsLoading(false);
       }
@@ -160,7 +192,7 @@ export default function AccountingPage() {
     loadData();
 
     return () => { isMounted = false; };
-  }, [timeRange, customDate]);
+  }, [timeRange, customDate, bizStart]);
 
   const handleSaveSettings = async () => {
     setIsSaving(true);
@@ -433,6 +465,42 @@ export default function AccountingPage() {
                     <button
                       onClick={() => handleAmountChange('cogs', stockValue.toString())}
                       className="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-xs font-black transition-all active:scale-95 shadow-md flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RefreshCw size={14} className="hover:animate-spin" /> ดึงยอดมาใช้
+                    </button>
+                  </div>
+                )}
+
+                {data.id === 'cogs' && (
+                  <div className="mt-3 flex items-center justify-between bg-white border border-rose-100 p-3 rounded-2xl shadow-sm relative z-10">
+                    <div>
+                      <p className="text-[10px] font-black text-rose-400 uppercase tracking-widest flex items-center gap-1">
+                        <ReceiptText size={12}/> ซื้อของจริง (วัตถุดิบ + บรรจุภัณฑ์)
+                      </p>
+                      <p className="text-sm font-black text-rose-700">฿{expenseCogs.toLocaleString()}</p>
+                      <Link href="/expenses" className="text-[10px] font-bold text-rose-400 hover:text-rose-600 underline">ดูในบันทึกรายจ่าย</Link>
+                    </div>
+                    <button
+                      onClick={() => handleAmountChange('cogs', expenseCogs.toString())}
+                      className="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-xs font-black transition-all active:scale-95 shadow-md flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RefreshCw size={14} className="hover:animate-spin" /> ดึงยอดมาใช้
+                    </button>
+                  </div>
+                )}
+
+                {data.id === 'misc' && (
+                  <div className="mt-5 flex items-center justify-between bg-white border border-amber-100 p-3 rounded-2xl shadow-sm relative z-10">
+                    <div>
+                      <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest flex items-center gap-1">
+                        <ReceiptText size={12}/> จิปาถะจ่ายจริง (แก๊ส, น้ำไฟ, เช่า ฯลฯ)
+                      </p>
+                      <p className="text-sm font-black text-amber-700">฿{expenseMisc.toLocaleString()}</p>
+                      <Link href="/expenses" className="text-[10px] font-bold text-amber-500 hover:text-amber-700 underline">ดูในบันทึกรายจ่าย</Link>
+                    </div>
+                    <button
+                      onClick={() => handleAmountChange('misc', expenseMisc.toString())}
+                      className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-all active:scale-95 shadow-md flex items-center gap-1.5 cursor-pointer"
                     >
                       <RefreshCw size={14} className="hover:animate-spin" /> ดึงยอดมาใช้
                     </button>
