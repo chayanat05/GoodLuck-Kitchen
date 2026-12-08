@@ -419,6 +419,17 @@ const unlockOrder = (orderId: string) => {
       }
       knownOrdersRef.current = nextKnown;
 
+      // ❌ ลูกค้ายกเลิกจากแอป: การ์ดที่เคยอยู่บนบอร์ดหายไป → แจ้งให้ครัวรู้ (ไม่ทำอาหารเผื่อ)
+      const cancelledByCustomer = known
+        ? (orderData as (Order & { cancelled_by?: string | null; cancel_reason?: string | null })[]).filter(
+            (o) => o.is_deleted === true && o.cancelled_by === "customer" && known.has(o.id)
+          )
+        : [];
+      if (cancelledByCustomer.length > 0) playSound("edit");
+      cancelledByCustomer.forEach((o) =>
+        showToast(`❌ ลูกค้ายกเลิกออเดอร์ #${o.order_number}${o.cancel_reason ? ` (${o.cancel_reason})` : ""}`)
+      );
+
       if (newOrders.length > 0) {
         playSound("new");
         newOrders.forEach((o) => showToast(`🔔 มีออเดอร์ใหม่เข้า! ออเดอร์ที่ ${o.order_number}`));
@@ -1504,7 +1515,7 @@ const unlockOrder = (orderId: string) => {
         
         supabase
           .from("orders")
-          .update({ is_deleted: true, deleted_at: new Date().toISOString() })
+          .update({ is_deleted: true, deleted_at: new Date().toISOString(), cancelled_by: "staff" })
           .eq("id", id).then(({error}) => {
             if (error) console.warn("Supabase return error but update likely succeeded:", error);
           });

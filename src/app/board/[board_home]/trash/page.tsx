@@ -72,7 +72,7 @@ export default function TrashPage({ params }: { params: Promise<{ board_home: st
   }, [branchSlug, router]);
 
   const handleRestore = async (id: string, orderNum: string) => {
-    const { error } = await supabase.from("orders").update({ is_deleted: false, deleted_at: null }).eq("branch_id", currentBranchId).eq("id", id);
+    const { error } = await supabase.from("orders").update({ is_deleted: false, deleted_at: null, cancelled_by: null, cancel_reason: null }).eq("branch_id", currentBranchId).eq("id", id);
     if (!error) {
       await supabase.from("activity_logs").insert([{
         branch_id: currentBranchId, user_name: adminName, action: "RESTORE_ORDER", details: `กู้คืนออเดอร์ #${orderNum} จากถังขยะ`
