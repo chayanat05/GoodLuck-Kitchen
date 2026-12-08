@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import Swal from "sweetalert2";
 import {
   ChevronLeft, ReceiptText, Plus, Pencil, Trash2, Camera, X, Loader2, Search,
-  Wallet, SmartphoneNfc, CalendarDays, ImageIcon,
+  Wallet, SmartphoneNfc, CalendarDays, ImageIcon, FileSpreadsheet,
   ShoppingBasket, Package, Flame, Zap, House, Wrench, Fuel, Ellipsis,
   type LucideIcon,
 } from "lucide-react";
@@ -126,16 +126,47 @@ export default function ExpensesPage() {
   }, [expenses, today]);
 
   // ---------- กรอง + จัดกลุ่มตามวัน ----------
-  const grouped = useMemo(() => {
+  const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = expenses.filter((e) =>
+    return expenses.filter((e) =>
       (filterCat === "all" || e.category === filterCat) &&
       (!q || `${e.vendor ?? ""} ${e.note ?? ""}`.toLowerCase().includes(q)),
     );
-    const map = new Map<string, Expense[]>();
-    for (const e of list) map.set(e.expense_date, [...(map.get(e.expense_date) ?? []), e]);
-    return [...map.entries()];
   }, [expenses, filterCat, search]);
+
+  const grouped = useMemo(() => {
+    const map = new Map<string, Expense[]>();
+    for (const e of filtered) map.set(e.expense_date, [...(map.get(e.expense_date) ?? []), e]);
+    return [...map.entries()];
+  }, [filtered]);
+
+  // ---------- ส่งออก Excel (CSV UTF-8 + BOM → Excel เปิดแล้วภาษาไทยไม่เพี้ยน) ----------
+  const handleExport = () => {
+    if (filtered.length === 0) return toast.error("ไม่มีรายการให้ส่งออก");
+    const cell = (v: string | number) => {
+      // ข้อความที่ขึ้นต้นด้วย = + - @ จะถูก Excel อ่านเป็นสูตร → ใส่ ' นำหน้าให้เป็นข้อความธรรมดา
+      const s = typeof v === "string" && /^[=+\-@]/.test(v) ? `'${v}` : String(v);
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows = [...filtered]
+      .sort((a, b) => a.expense_date.localeCompare(b.expense_date) || a.created_at.localeCompare(b.created_at))
+      .map((e) => [e.expense_date, (CAT[e.category] ?? CAT.other).label, e.vendor ?? "", e.note ?? "", e.payment_method, e.amount, e.receipt_key ? "มี" : ""]);
+    const total = filtered.reduce((s, e) => s + e.amount, 0);
+    const csv = [
+      ["วันที่", "หมวด", "ร้านค้า", "รายละเอียด", "วิธีจ่าย", "จำนวนเงิน (บาท)", "ใบเสร็จ"],
+      ...rows,
+      ["", "", "", "", "รวม", Math.round(total * 100) / 100, ""],
+    ].map((r) => r.map(cell).join(",")).join("\r\n");
+
+    const suffix = filterCat === "all" ? "" : `-${CAT[filterCat].label.replace(/\//g, "-")}`;
+    const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `รายจ่าย-${month}${suffix}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000); // Safari บน iPhone ต้องรอให้เริ่มดาวน์โหลดก่อน
+    toast.success(`ส่งออก ${filtered.length} รายการแล้ว`);
+  };
 
   // ---------- ฟอร์ม ----------
   const openNew = () => {
@@ -302,6 +333,14 @@ export default function ExpensesPage() {
               placeholder="ค้นหาร้านค้า / รายละเอียด"
               className="w-full py-3 bg-transparent outline-none text-sm font-bold text-slate-700"
             />
+            <button
+              onClick={handleExport}
+              disabled={loading || filtered.length === 0}
+              className="shrink-0 -mr-2 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-black hover:bg-emerald-100 active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none"
+              title="ส่งออกรายการที่แสดงอยู่เป็นไฟล์ Excel (CSV)"
+            >
+              <FileSpreadsheet size={16} /> ส่งออก Excel
+            </button>
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0">
             <button
