@@ -43,6 +43,13 @@ const dayOf = (s: string) => new Date(s).toLocaleDateString("th-TH", { day: "num
 const timeOf = (s: string) => new Date(s).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
 const nameOf = (t: Thread) => t.customers?.display_name?.trim() || "ลูกค้า";
 
+// ต้องมี .then() — supabase.rpc() ไม่ยิง request จนกว่าจะถูก await/then
+const markRead = (customerId: string) => {
+  supabase.rpc("mark_support_read", { p_customer_id: customerId }).then(({ error }) => {
+    if (error) console.error("mark_support_read:", error.message);
+  });
+};
+
 /** จำนวนข้อความลูกค้าที่แอดมินยังไม่อ่าน รวมทุกห้อง (ใช้ทำ badge ที่แท็บ) */
 export function useAdminSupportUnread(): number {
   const [total, setTotal] = useState(0);
@@ -107,7 +114,7 @@ export default function SupportPanel() {
         const m = n as Message;
         if (m.thread_id !== activeRef.current) return;
         setMessages((prev) => (prev?.some((x) => x.id === m.id) ? prev : [...(prev ?? []), m]));
-        if (m.sender === "customer" && document.visibilityState === "visible") supabase.rpc("mark_support_read", { p_customer_id: m.thread_id });
+        if (m.sender === "customer" && document.visibilityState === "visible") markRead(m.thread_id);
       })
       .subscribe();
     return () => {
@@ -135,7 +142,7 @@ export default function SupportPanel() {
       .order("created_at", { ascending: false })
       .limit(300)
       .then(({ data }) => alive && setMessages(((data as Message[]) ?? []).reverse()));
-    supabase.rpc("mark_support_read", { p_customer_id: activeId });
+    markRead(activeId);
     return () => {
       alive = false;
     };
