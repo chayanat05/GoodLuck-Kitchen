@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Bike, ChevronLeft, ExternalLink, ListChecks, Loader2, Pencil, Plus, Search, Smartphone, Store, Trash2, Users, Utensils,
+  Bike, ChevronLeft, ExternalLink, ListChecks, Loader2, MessageCircle, Pencil, Plus, Search, Smartphone, Store, Trash2, Users, Utensils,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { mediaUrl } from "@/lib/media";
@@ -11,6 +11,7 @@ import Switch from "@/components/appAdmin/Switch";
 import StoreFormModal from "@/components/appAdmin/StoreFormModal";
 import CustomersPanel from "@/components/appAdmin/CustomersPanel";
 import PromotionsPanel from "@/components/appAdmin/PromotionsPanel";
+import SupportPanel, { useAdminSupportUnread } from "@/components/appAdmin/SupportPanel";
 import MenuFormModal from "@/components/appAdmin/MenuFormModal";
 import OptionGroupModal from "@/components/appAdmin/OptionGroupModal";
 import type { AppMenuGroupLink, AppMenuOptionGroup, AppStore, AppStoreMenu } from "@/types/appStore";
@@ -29,7 +30,8 @@ export default function AppAdminPage() {
   const [storeModal, setStoreModal] = useState<{ store: AppStore | null } | null>(null);
   const [menuModal, setMenuModal] = useState<{ menu: AppStoreMenu | null } | null>(null);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
-  const [tab, setTab] = useState<"stores" | "promos" | "customers">("stores");
+  const [tab, setTab] = useState<"stores" | "promos" | "customers" | "support">("stores");
+  const supportUnread = useAdminSupportUnread();
   const [optGroups, setOptGroups] = useState<AppMenuOptionGroup[]>([]);
   const [optLinks, setOptLinks] = useState<AppMenuGroupLink[]>([]);
   const [groupModal, setGroupModal] = useState<{ group: AppMenuOptionGroup | null } | null>(null);
@@ -172,19 +174,26 @@ export default function AppAdminPage() {
           )}
         </div>
         <div className="mx-auto flex max-w-6xl gap-1 px-4 sm:px-6">
-          {([["stores", "ร้านและเมนู", Store], ["customers", "ลูกค้า", Users]] as const).map(([key, label, Icon]) => (
+          {([["stores", "ร้านและเมนู", Store], ["customers", "ลูกค้า", Users], ["support", "แชทลูกค้า", MessageCircle]] as const).map(([key, label, Icon]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
               className={`flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-black transition ${tab === key ? "border-blue-600 text-blue-600" : "border-transparent text-slate-400 hover:text-slate-600"}`}
             >
               <Icon size={16} /> {label}
+              {key === "support" && supportUnread > 0 && (
+                <span className="min-w-5 rounded-full bg-red-500 px-1.5 text-center text-[11px] font-black text-white">{supportUnread > 99 ? "99+" : supportUnread}</span>
+              )}
             </button>
           ))}
         </div>
       </div>
 
-      {tab === "customers" ? (
+      {tab === "support" ? (
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+          <SupportPanel />
+        </div>
+      ) : tab === "customers" ? (
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
           <CustomersPanel storeNames={Object.fromEntries(stores.map((s) => [s.id, s.name]))} />
         </div>
