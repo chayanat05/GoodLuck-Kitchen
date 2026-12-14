@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Swal from "sweetalert2";
 import {
@@ -76,6 +76,13 @@ const fmtDateHeading = (ymd: string) =>
 const baht = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 2 })}`;
 
 export default function ExpensesPage() {
+  const router = useRouter();
+  // กลับหน้าที่กดเข้ามา (บอร์ดสาขา/บัญชี/หน้าเลือกสาขา) — เปิดหน้านี้ตรงๆ ไม่มีหน้าก่อนหน้า ให้ไปหน้าเลือกสาขา
+  const goBack = () => {
+    if (window.history.length > 1) router.back();
+    else router.push("/home");
+  };
+
   const bizStart = useBusinessDayStart("07:00");
   const today = currentBizDate(bizStart);
 
@@ -250,9 +257,9 @@ export default function ExpensesPage() {
       <div className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Link href="/home" className="p-2 hover:bg-slate-100 rounded-full text-slate-500 bg-white shadow-sm border border-slate-200 active:scale-95">
+            <button type="button" onClick={goBack} aria-label="ย้อนกลับ" className="p-2 hover:bg-slate-100 rounded-full text-slate-500 bg-white shadow-sm border border-slate-200 active:scale-95 cursor-pointer">
               <ChevronLeft size={20} />
-            </Link>
+            </button>
             <h1 className="text-xl font-black text-slate-800 tracking-tight flex items-center gap-2 truncate">
               <ReceiptText className="text-rose-500 shrink-0" size={24} /> บันทึกรายจ่าย
             </h1>

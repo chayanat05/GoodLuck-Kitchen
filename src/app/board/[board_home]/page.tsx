@@ -53,6 +53,7 @@ import {
   RefreshCw,
   Banknote,
   Smartphone,
+  ReceiptText,
 } from "lucide-react";
 
 import { useJsApiLoader } from '@react-google-maps/api';
@@ -1883,6 +1884,19 @@ const unlockOrder = (orderId: string) => {
               </Link>
 
               <div className="h-px bg-slate-100 my-2"></div>
+              {(currentUserRole === "admin" || currentUserRole === "superadmin") && (
+                <Link
+                  href="/expenses"
+                  prefetch={false}
+                  className="w-full flex items-center p-4 text-slate-600 hover:bg-rose-50 hover:text-rose-700 rounded-2xl transition-all font-bold border border-transparent hover:border-rose-100 group"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center mr-4 group-hover:scale-110 transition-transform">
+                    <ReceiptText size={20} className="text-rose-600" />
+                  </div>
+                  บันทึกรายจ่าย
+                </Link>
+              )}
+
               <Link
                 href={`/board/${branchSlug}/cash`}
                 prefetch={false}
