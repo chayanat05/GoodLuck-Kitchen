@@ -38,6 +38,7 @@ import {
   ClipboardList,
   MapPin,
   Plus,
+  Minus,
   Utensils,
   Calendar,
   Calculator,
@@ -64,6 +65,8 @@ import { CupSoda } from "lucide-react";
 import { detectDrink } from "@/lib/drink";
 import { useDrinkWords } from "@/hooks/useDrinkWords";
 
+import OrderDraftTray from "@/components/board/OrderDraftTray";
+import { deleteDraft, hasFormContent, loadDrafts, saveDraft, type OrderDraft, type OrderFormData } from "@/lib/orderDrafts";
 import AttendanceCameraModal from "@/components/AttendanceCameraModal";
 import RiderLiveMapModal from "@/components/RiderLiveMapModal";
 
@@ -212,7 +215,7 @@ export default function BranchBoardPage({ params }: { params: Promise<{ board_ho
     }
   }, [calcInput]);
   
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<OrderFormData>({
     order_number: "",
     job_type: "ร้าน",
     menu: "",
@@ -221,8 +224,8 @@ export default function BranchBoardPage({ params }: { params: Promise<{ board_ho
     address: "",
     total_price: "",
     payment_method: "",
-    lat: null as number | null,
-    lng: null as number | null,
+    lat: null,
+    lng: null,
     contact_link: "",
     contact_source: "", 
   });
@@ -232,6 +235,29 @@ export default function BranchBoardPage({ params }: { params: Promise<{ board_ho
   const drinkWords = useDrinkWords(); // คำตรวจจับ แก้ได้ที่ /setting
   const drinkWord = useMemo(() => detectDrink(formData.menu, drinkWords), [formData.menu, drinkWords]);
   const hasDrink = drinkOverride ?? !!drinkWord;
+
+  // 🗂️ ใบสร้างออเดอร์ที่พับเก็บไว้ (เฉพาะเครื่องนี้)
+  const [drafts, setDrafts] = useState<OrderDraft[]>([]);
+  const activeDraftIdRef = useRef<string | null>(null); // ใบที่เปิดกรอกต่ออยู่ — ยังคงสำเนาไว้ในเครื่องจนกว่าจะสร้าง/ทิ้ง
+  const autoNumbersRef = useRef<string[]>([]); // เลขที่ระบบเติมให้ฟอร์มนี้ (ไม่ใช่เลขที่แอดมินพิมพ์เอง)
+  const formSessionRef = useRef(0); // เปลี่ยนทุกครั้งที่เปิด/สลับ/ปิดฟอร์ม ใช้ทิ้งผลลัพธ์ที่มาช้าของใบก่อนหน้า
+  const canCreateOrder = currentUserRole === "admin" || currentUserRole === "superadmin";
+  const showDraftTray = canCreateOrder && drafts.length > 0;
+
+  useEffect(() => {
+    if (!currentBranchId) return;
+    let cancelled = false;
+    loadDrafts(currentBranchId)
+      .then((saved) => {
+        if (cancelled) return;
+        setDrafts((prev) => [
+          ...saved.filter((d) => d.id !== activeDraftIdRef.current && !prev.some((x) => x.id === d.id)),
+          ...prev.filter((d) => d.branchId === currentBranchId),
+        ]);
+      })
+      .catch((err) => console.warn("[drafts] load failed", err));
+    return () => { cancelled = true; };
+  }, [currentBranchId]);
 
   const orderLineItems = useMemo(
     () => formData.menu.split("\n").filter((line) => line.trim() !== ""),
@@ -884,8 +910,10 @@ const unlockOrder = (orderId: string) => {
       return;
     }
 
+    const session = formSessionRef.current;
     dbTimeoutRef.current = setTimeout(async () => {
       const { data: storeData } = await supabase.from("saved_locations").select("*").ilike("name", `%${text}%`).limit(5);
+      if (session !== formSessionRef.current) return;
       let storeResults: UnifiedSearchResult[] = [];
       if (storeData && storeData.length > 0) {
         storeResults = (storeData as SavedLocation[]).map((loc) => ({
@@ -911,6 +939,7 @@ const unlockOrder = (orderId: string) => {
             locationBias: { radius: 20000, center: { lat: SHOP_LAT, lng: SHOP_LNG } },
           },
           (predictions, status) => {
+            if (session !== formSessionRef.current) return;
             if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions) {
               const googleResults = predictions.slice(0, 3).map((p) => ({
                 type: "google" as const,
@@ -941,8 +970,10 @@ const unlockOrder = (orderId: string) => {
       });
       setShowSuggestions(false);
     } else if (item.type === "google" && item.place_id && isLoaded) {
+      const session = formSessionRef.current;
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ placeId: item.place_id }, (results, status) => {
+        if (session !== formSessionRef.current) return;
         if (status === "OK" && results && results[0]) {
           const loc = results[0].geometry.location;
           setFormData({
@@ -958,14 +989,41 @@ const unlockOrder = (orderId: string) => {
     }
   };
 
-  const openCreateModal = () => {
+  // เริ่มฟอร์มรอบใหม่: ตัดงานค้างของใบก่อนหน้า (ค้นหาที่อยู่/อ่านรูป) ไม่ให้ไปโผล่ในใบถัดไป
+  const startFormSession = () => {
+    formSessionRef.current += 1;
+    if (dbTimeoutRef.current) clearTimeout(dbTimeoutRef.current);
+    if (googleTimeoutRef.current) clearTimeout(googleTimeoutRef.current);
+    setUnifiedResults([]);
+    setShowSuggestions(false);
+  };
+
+  const guessNextNumber = () => {
     const numberedOrders = orders.map(o => {
         const match = String(o.order_number).match(/\d+/);
         return match ? parseInt(match[0], 10) : NaN;
     }).filter(n => !isNaN(n));
     const maxNum = numberedOrders.length > 0 ? Math.max(...numberedOrders) : 0;
-    const nextNum = (maxNum + 1).toString();
+    return (maxNum + 1).toString();
+  };
 
+  // ดึงเลขถัดไปจาก DB (นับรวมออเดอร์จากแอปลูกค้าด้วย) — ถ้าแอดมินยังไม่ได้แก้เลขเอง ค่อยเปลี่ยนให้
+  const refreshAutoNumber = (guess: string) => {
+    autoNumbersRef.current = [guess];
+    if (!currentBranchId) return;
+    const session = formSessionRef.current;
+    supabase.rpc("next_order_number", { p_branch_id: currentBranchId }).then(({ data, error }) => {
+      if (error || !data || session !== formSessionRef.current) return;
+      autoNumbersRef.current = [guess, String(data)];
+      setFormData(prev => (prev.order_number === guess ? { ...prev, order_number: String(data) } : prev));
+    });
+  };
+
+  const openCreateModal = () => {
+    const nextNum = guessNextNumber();
+
+    startFormSession();
+    activeDraftIdRef.current = null;
     setEditingId(null);
     setFormData({
       order_number: nextNum,
@@ -985,19 +1043,123 @@ const unlockOrder = (orderId: string) => {
     setImageFiles([]);
     setImagePreviews([]);
     setExistingImages([]);
-    setShowSuggestions(false);
     setIsModalOpen(true);
+    refreshAutoNumber(nextNum);
+  };
 
-    // ดึงเลขถัดไปจาก DB (นับรวมออเดอร์จากแอปลูกค้าด้วย) — ถ้าแอดมินยังไม่ได้แก้เลขเอง ให้แทนค่าที่คำนวณในเครื่อง
-    if (currentBranchId) {
-      supabase.rpc("next_order_number", { p_branch_id: currentBranchId }).then(({ data, error }) => {
-        if (error || !data) return;
-        setFormData(prev => (prev.order_number === nextNum ? { ...prev, order_number: String(data) } : prev));
-      });
+  const removeFromDraftTray = (id: string) => setDrafts((prev) => prev.filter((d) => d.id !== id));
+
+  const addDraft = (draft: OrderDraft) => {
+    setDrafts((prev) => [...prev.filter((d) => d.id !== draft.id), draft]);
+    saveDraft(draft).catch((err) => {
+      console.warn("[drafts] save failed", err);
+      toast.warning("พับไว้แล้ว แต่บันทึกลงเครื่องไม่ได้", { description: "ถ้ารีเฟรชหน้าจอ ใบนี้จะหาย" });
+    });
+  };
+
+  const forgetDraft = (id: string) => {
+    deleteDraft(id).catch((err) => console.warn("[drafts] delete failed", err));
+  };
+
+  const isFormFilled = () => !editingId && hasFormContent(formData, imageFiles.length);
+
+  const currentFormAsDraft = (): OrderDraft => {
+    const num = formData.order_number.trim();
+    return {
+      id: activeDraftIdRef.current ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      branchId: currentBranchId ?? branchSlug,
+      savedAt: Date.now(),
+      autoNumber: !num || autoNumbersRef.current.includes(num),
+      formData,
+      drinkOverride,
+      files: imageFiles,
+    };
+  };
+
+  // พับใบที่เปิดอยู่ลงแถบล่าง (ใบเปล่าไม่ต้องเก็บ)
+  const stashCurrentForm = () => {
+    if (!isModalOpen || editingId) return;
+    if (isFormFilled()) addDraft(currentFormAsDraft());
+    else if (activeDraftIdRef.current) forgetDraft(activeDraftIdRef.current);
+    activeDraftIdRef.current = null;
+  };
+
+  const closeForm = () => {
+    startFormSession();
+    activeDraftIdRef.current = null;
+    setIsModalOpen(false);
+  };
+
+  const foldForm = () => {
+    if (isUploading) return;
+    stashCurrentForm();
+    closeForm();
+  };
+
+  const openNewFromTray = () => {
+    if (isUploading) return;
+    stashCurrentForm();
+    openCreateModal();
+  };
+
+  const resumeDraft = (draft: OrderDraft) => {
+    if (isUploading) return;
+    stashCurrentForm();
+    startFormSession();
+    removeFromDraftTray(draft.id);
+    activeDraftIdRef.current = draft.id;
+
+    const guess = guessNextNumber();
+    setEditingId(null);
+    setFormData(draft.autoNumber ? { ...draft.formData, order_number: guess } : draft.formData);
+    setDrinkOverride(draft.drinkOverride);
+    setExistingImages([]);
+    setImageFiles([]);
+    setImagePreviews([]);
+    handleAddFiles(draft.files);
+    setIsModalOpen(true);
+    if (draft.autoNumber) refreshAutoNumber(guess);
+    else autoNumbersRef.current = [];
+  };
+
+  const discardDraft = (draft: OrderDraft) => {
+    removeFromDraftTray(draft.id);
+    forgetDraft(draft.id);
+    toast("ทิ้งใบที่พับไว้แล้ว", {
+      duration: 8000,
+      action: { label: "เอาคืน", onClick: () => addDraft(draft) },
+    });
+  };
+
+  const requestCloseForm = async () => {
+    // แก้ออเดอร์เดิม / กำลังบันทึก / ยังไม่ได้กรอกอะไร → ปิดเลยเหมือนเดิม
+    if (isUploading || !isFormFilled()) {
+      if (!isUploading && !editingId && activeDraftIdRef.current) forgetDraft(activeDraftIdRef.current);
+      closeForm();
+      return;
+    }
+    const result = await Swal.fire({
+      title: "ใบนี้กรอกไว้แล้ว จะเก็บไหม?",
+      icon: "question",
+      showDenyButton: true,
+      showCancelButton: true,
+      confirmButtonText: "พับเก็บไว้",
+      denyButtonText: "ทิ้งใบนี้",
+      cancelButtonText: "กรอกต่อ",
+      confirmButtonColor: "#3b82f6",
+      denyButtonColor: "#e11d48",
+    });
+    if (result.isConfirmed) foldForm();
+    else if (result.isDenied) {
+      const draft = currentFormAsDraft();
+      closeForm();
+      discardDraft(draft);
     }
   };
 
   const openEditModal = (order: Order & { contact_link?: string; contact_source?: string }) => {
+    startFormSession();
+    activeDraftIdRef.current = null;
     setEditingId(order.id);
     setFormData({
       order_number: order.order_number,
@@ -1021,17 +1183,19 @@ const unlockOrder = (orderId: string) => {
     
     setImageFiles([]);
     setImagePreviews([]);
-    setShowSuggestions(false);
     setIsModalOpen(true);
   };
 
   const handleAddFiles = (files: FileList | File[]) => {
     const validFiles = Array.from(files).filter((f) => f.type.startsWith("image/"));
     if (validFiles.length === 0) return;
+    const session = formSessionRef.current;
     setImageFiles((prev) => [...prev, ...validFiles]);
     validFiles.forEach((file) => {
       const reader = new FileReader();
-      reader.onloadend = () => setImagePreviews((prev) => [...prev, reader.result as string]);
+      reader.onloadend = () => {
+        if (session === formSessionRef.current) setImagePreviews((prev) => [...prev, reader.result as string]);
+      };
       reader.readAsDataURL(file);
     });
   };
@@ -1106,6 +1270,7 @@ const unlockOrder = (orderId: string) => {
 
     let targetId = editingId;
     const isEdit = !!editingId;
+    const submittedDraftId = activeDraftIdRef.current;
 
     if (isEdit) {
       // Logic for editing an existing order
@@ -1143,6 +1308,8 @@ const unlockOrder = (orderId: string) => {
       
       if (data && data.length > 0) {
         targetId = data[0].id;
+        if (submittedDraftId) forgetDraft(submittedDraftId);
+        activeDraftIdRef.current = null;
         finalOrderNumber = data[0].order_number; // เลขจริงที่ DB ออกให้
         setOrders(prev => [data[0] as Order, ...prev]);
         showToast("สร้างออเดอร์สำเร็จ! 🚀");
@@ -1184,7 +1351,7 @@ const unlockOrder = (orderId: string) => {
     }
     
     setIsUploading(false);
-    setIsModalOpen(false);
+    closeForm();
     setImageFiles([]);
     setImagePreviews([]);
     setExistingImages([]);
@@ -1690,7 +1857,7 @@ const unlockOrder = (orderId: string) => {
 
   return (
     <div
-      className="h-screen w-full flex flex-col overflow-hidden font-sans relative transition-all duration-500"
+      className={`h-screen w-full flex flex-col overflow-hidden font-sans relative transition-all duration-500 ${showDraftTray ? "pb-24" : ""}`}
       style={{
         backgroundColor: bgColor,
         backgroundImage: bgImage ? `url(${bgImage})` : "none",
@@ -2203,10 +2370,23 @@ const unlockOrder = (orderId: string) => {
         )}
       </div>
 
+      {/* 🗂️ ใบสร้างออเดอร์ที่พับเก็บไว้ (ซ่อนตอนแก้ออเดอร์เดิม ไม่ให้สลับใบทับงานที่แก้ค้าง) */}
+      {showDraftTray && (
+        <OrderDraftTray
+          drafts={drafts}
+          now={currentTime}
+          aboveForm={isModalOpen && !editingId}
+          disabled={isUploading || (isModalOpen && !!editingId)}
+          onResume={resumeDraft}
+          onDiscard={discardDraft}
+          onNew={openNewFromTray}
+        />
+      )}
+
       {/* 🌟 Create / Edit Order Modal (Dark Theme & Calculator) */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 animate-in fade-in duration-200 backdrop-blur-sm z-50">
-          <div className="w-full max-w-7xl flex gap-4 h-[90vh]">
+        <div className={`fixed ${showDraftTray ? "inset-x-0 top-0 bottom-24" : "inset-0"} bg-slate-900/60 flex items-center justify-center p-4 animate-in fade-in duration-200 backdrop-blur-sm z-50`}>
+          <div className={`w-full max-w-7xl flex gap-4 ${showDraftTray ? "h-full" : "h-[90vh]"}`}>
             
             {/* 🌟 Left Pane: Menu Search + Full Calculator */}
             <div className="hidden lg:flex flex-col w-[28%] bg-slate-900 shadow-2xl overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-10 duration-500 border border-slate-800 rounded-4xl h-full">
@@ -2321,13 +2501,28 @@ const unlockOrder = (orderId: string) => {
                 <ClipboardCheck className="text-blue-500" />
                 {editingId ? "แก้ไขออเดอร์ 📝" : "สร้างออเดอร์ใหม่ ✨"}
               </h3>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 p-2 rounded-xl transition-all cursor-pointer hover:rotate-90 duration-300 active:scale-90"
-              >
-                <X size={20} strokeWidth={3} />
-              </button>
+              <div className="flex items-center gap-2">
+                {!editingId && (
+                  <button
+                    type="button"
+                    onClick={foldForm}
+                    disabled={isUploading}
+                    aria-label="พับเก็บไว้"
+                    title="พับเก็บไว้"
+                    className="bg-amber-400 hover:bg-amber-300 text-slate-900 p-2.5 rounded-xl transition-all cursor-pointer active:scale-90 disabled:opacity-50"
+                  >
+                    <Minus size={20} strokeWidth={4} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={requestCloseForm}
+                  aria-label="ปิดฟอร์ม"
+                  className="text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 p-2 rounded-xl transition-all cursor-pointer hover:rotate-90 duration-300 active:scale-90"
+                >
+                  <X size={20} strokeWidth={3} />
+                </button>
+              </div>
             </div>
 
             <form
@@ -3208,7 +3403,7 @@ const unlockOrder = (orderId: string) => {
       )}
 
       {/* ป้ายสถานะ: แดง = การเชื่อมต่อขาด, ส้ม = เสียงยังถูกล็อก (ต้องแตะจอ), ฟ้า = พร้อม */}
-      <div className={`fixed bottom-6 right-6 z-40 ${realtimeOk && audioReady ? "pointer-events-none" : ""}`}>
+      <div className={`fixed ${showDraftTray ? "bottom-28" : "bottom-6"} right-6 z-40 ${realtimeOk && audioReady ? "pointer-events-none" : ""}`}>
         {!realtimeOk ? (
           <button
             onClick={() => window.location.reload()}
