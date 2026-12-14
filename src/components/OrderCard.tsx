@@ -5,6 +5,8 @@ import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { motion } from "framer-motion";
 import Image from 'next/image';
 import { mediaUrl } from "@/lib/media";
+import OrderEditNotice from "@/components/board/OrderEditNotice";
+import type { OrderEdit } from "@/lib/orderEdits";
 
 export interface Order {
   slip_image?: string | null;
@@ -51,6 +53,8 @@ interface OrderProps {
   onAssignRider?: (order: Order) => void;
   onSlipDrop?: (orderId: string, file: File) => void;
   onCreateOrder?: (order: Order) => void;
+  edit?: OrderEdit; // มีค่า = ถูกแก้ไขและยังไม่กดรับทราบ
+  onAcknowledgeEdit?: (orderId: string) => void;
 }
 
 const getCardTheme = (status: string) => {
@@ -80,6 +84,8 @@ function OrderCard({
     onAssignRider,
     onSlipDrop,
     onCreateOrder,
+    edit,
+    onAcknowledgeEdit,
 }: OrderProps) {
   const isShopee = order.job_type === "shopee";
   const isLocked = !!order.rider_id;
@@ -105,6 +111,9 @@ function OrderCard({
     return order.image_url ? order.image_url.split(',').filter(Boolean) : [];
   }, [order.image_url]);
   const hasImages = images.length > 0;
+
+  // บรรทัดเมนูที่เพิ่ม/เปลี่ยน → ไฮไลต์ในรายการเมนูเต็ม
+  const changedLines = new Set(edit?.menuChanges.map((c) => c.to).filter(Boolean));
 
   const theme = getCardTheme(order.status);
 
@@ -170,7 +179,7 @@ function OrderCard({
       onPaste={handlePaste}
       tabIndex={0}
       // 🌟 ใช้ max-h-full เพื่อให้การ์ดยืดได้สุดความสูงของบอร์ด และมีปุ่มค้างด้านล่างเสมอ
-      className={`select-none ${isCompact ? 'p-1.5' : 'p-2'} rounded-3xl shadow-xl border-b-8 relative transition-all duration-300 flex flex-col w-full min-h-56 ${theme.bg} ${isDragOver ? 'ring-4 ring-white scale-[1.01]' : '' }`}
+      className={`select-none ${isCompact ? 'p-1.5' : 'p-2'} rounded-3xl shadow-xl border-b-8 relative transition-all duration-300 flex flex-col w-full min-h-56 ${theme.bg} ${isDragOver ? 'ring-4 ring-white scale-[1.01]' : edit ? 'ring-4 ring-amber-400' : '' }`}
     >
       
       {/* 📍 ส่วนที่ 1: หัวการ์ด (Fixed) */}
@@ -264,9 +273,19 @@ function OrderCard({
 
       {/* 📍 ส่วนที่ 2: เนื้อหาตรงกลาง (Scroll ได้! เมนูยาว/สลิปยาวจะไม่ดันปุ่มให้ตกขอบ) */}
       <div className="flex-1 flex flex-col pr-1 gap-2 pb-2">
+        {edit && onAcknowledgeEdit && (
+          <OrderEditNotice edit={edit} onAcknowledge={() => onAcknowledgeEdit(order.id)} />
+        )}
+
         {order.menu && (
           <div className={`${isCompact ? 'text-base' : 'text-lg md:text-xl'} font-black whitespace-pre-line leading-relaxed shrink-0 ${theme.text}`}>
-            {order.menu}
+            {changedLines.size === 0
+              ? order.menu
+              : order.menu.split("\n").map((line, i) => (
+                  <div key={i} className={changedLines.has(line.trim()) ? "bg-amber-200 text-slate-900 rounded-lg px-1.5 my-0.5" : ""}>
+                    {line || " "}
+                  </div>
+                ))}
           </div>
         )}
 

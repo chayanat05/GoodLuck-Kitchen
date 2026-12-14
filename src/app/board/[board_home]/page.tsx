@@ -67,6 +67,7 @@ import { useDrinkWords } from "@/hooks/useDrinkWords";
 
 import OrderDraftTray from "@/components/board/OrderDraftTray";
 import { deleteDraft, hasFormContent, loadDrafts, saveDraft, type OrderDraft, type OrderFormData } from "@/lib/orderDrafts";
+import { acknowledgeOrderEdit, findOrderEdits, type OrderEdit } from "@/lib/orderEdits";
 import AttendanceCameraModal from "@/components/AttendanceCameraModal";
 import RiderLiveMapModal from "@/components/RiderLiveMapModal";
 
@@ -174,6 +175,8 @@ export default function BranchBoardPage({ params }: { params: Promise<{ board_ho
   // id ออเดอร์ → เมนู ของรอบที่แล้ว ใช้เทียบหาออเดอร์ใหม่/แก้เมนู (null = ยังไม่เคยโหลด ไม่ต้องดัง)
   const knownOrdersRef = useRef<Map<string, string> | null>(null);
   const fetchSeqRef = useRef(0);
+  // ✏️ ออเดอร์ที่ถูกแก้และเครื่องนี้ยังไม่กดรับทราบ (id → สิ่งที่เปลี่ยน)
+  const [orderEdits, setOrderEdits] = useState<Record<string, OrderEdit>>({});
 
 
   // State for Attendance System & Location
@@ -466,6 +469,7 @@ const unlockOrder = (orderId: string) => {
       editedOrders.forEach((o) => showToast(`✏️ ออเดอร์ #${o.order_number} มีการแก้ไขเมนู! 📝`));
 
       setOrders(activeOrders as Order[]);
+      setOrderEdits(findOrderEdits(currentBranchId, activeOrders as Order[]));
 
       const halfPriceOrders = activeOrders.filter(
         (order) => order.payment_method === "คนละครึ่ง"
@@ -1716,6 +1720,33 @@ const unlockOrder = (orderId: string) => {
     );
   }, [orders, debouncedQuery]);
 
+  // ออเดอร์ที่จบไปแล้วไม่ต้องเตือนเรื่องแก้ไขอีก
+  const pendingEdits = orders.filter((o) => orderEdits[o.id] && o.status !== "ส่งแล้ว/เสร็จ");
+
+  const handleAcknowledgeEdit = (orderId: string) => {
+    const edit = orderEdits[orderId];
+    if (!currentBranchId || !edit) return;
+    acknowledgeOrderEdit(currentBranchId, orderId, edit);
+    setOrderEdits((prev) => {
+      const next = { ...prev };
+      delete next[orderId];
+      return next;
+    });
+  };
+
+  const scrollToOrder = (orderId: string) => {
+    const scroll = () =>
+      document.getElementById(`order-${orderId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    if (filteredOrders.some((o) => o.id === orderId)) {
+      scroll();
+      return;
+    }
+    // การ์ดถูกคำค้นหาซ่อนไว้ → ล้างคำค้นก่อน แล้วค่อยเลื่อนไปหา
+    setSearchQuery("");
+    setDebouncedQuery("");
+    setTimeout(scroll, 100);
+  };
+
   // ---------------------------------------------------------------------------
   // 5. RENDER UI
   // ---------------------------------------------------------------------------
@@ -2227,6 +2258,23 @@ const unlockOrder = (orderId: string) => {
       {/* 🌟 KANBAN BOARD */}
       <div className="flex-1 p-2 md:p-4 overflow-y-auto z-10 flex flex-col">
         
+        {/* ✏️ แถบรวมออเดอร์ที่ถูกแก้และยังไม่รับทราบ — กดเลขเพื่อเลื่อนไปที่การ์ด */}
+        {pendingEdits.length > 0 && !(currentUserRole === "kitchen" && !activeAttendance) && (
+          <div className="shrink-0 mx-2 mb-2 p-2.5 rounded-2xl bg-amber-400 text-slate-900 shadow-lg flex flex-wrap items-center gap-2">
+            <span className="font-black text-base">✏️ มีออเดอร์ถูกแก้ไข {pendingEdits.length} ใบ:</span>
+            {pendingEdits.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => scrollToOrder(o.id)}
+                className="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 font-black text-base shadow-sm cursor-pointer active:scale-95 transition-all"
+              >
+                {String(o.order_number).startsWith("#") ? o.order_number : `#${o.order_number}`}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* ATTENDANCE CHECK */}
         {currentUserRole === 'kitchen' && !activeAttendance ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center bg-white/30 backdrop-blur-md rounded-3xl border border-white/40 shadow-xl animate-in fade-in duration-500 m-2">
@@ -2301,6 +2349,7 @@ const unlockOrder = (orderId: string) => {
                   {filteredOrders.map((order, _index) => (
                         <div
                           key={order.id}
+                          id={`order-${order.id}`}
                           // 🌟 ใช้ currentTime แทน new Date().getTime()
                             className={`shrink-0 flex flex-col transition-all duration-300 ${isCompact ? "w-48 md:w-56" : "w-72 md:w-80"} ${                            ((order.status === "ออเดอร์ใหม่" || order.status === "กำลังทำ") && Math.floor((currentTime - new Date(order.created_at || 0).getTime()) / 60000) >= 5) ||
                             (currentUserRole !== "kitchen" && order.status === "รับงาน" && Math.floor((currentTime - new Date(order.created_at || 0).getTime()) / 60000) >= 35)  ? "rounded-3xl animate-border-blink" 
@@ -2312,6 +2361,8 @@ const unlockOrder = (orderId: string) => {
                             isCompact={isCompact}
                             isUpdating={updatingOrders.has(order.id)}
                             userRole={currentUserRole}
+                            edit={order.status === "ส่งแล้ว/เสร็จ" ? undefined : orderEdits[order.id]}
+                            onAcknowledgeEdit={handleAcknowledgeEdit}
                             onEdit={openEditModal}
                             onStart={handleStartOrder}
                             onFinish={handleFinishOrder}
